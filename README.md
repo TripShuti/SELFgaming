@@ -43,6 +43,7 @@ docker run -d --name selfgaming --restart unless-stopped \
   -v ~/.config/selfgaming:/root/.config/selfgaming \
   -v /etc/localtime:/etc/localtime:ro \
   -v /etc/timezone:/etc/timezone:ro \
+  --log-opt max-size=10m --log-opt max-file=3 \
   --env-file .env \
   selfgaming:latest
 ```
@@ -103,6 +104,8 @@ All data is stored in `~/.config/selfgaming/`:
 - `config.json` — NPSSO, Steam API key/SteamID, Telegram settings
 - `schedule.json` — automatic sync state and retry history
 - `trophies.db` — PSN + Steam data in SQLite
+- `auth-health.json` — NPSSO health and Telegram alert delivery state
+- `sync.log` — deduplicated PSN sync warnings (also logged to stdout)
 
 If `~/.config/selfgaming/` does not exist but the legacy
 `~/.config/psnself/` directory does, SELFgaming reuses the legacy directory
@@ -116,27 +119,47 @@ automatically, so an existing server volume keeps working.
 
 ## Logging
 
-Logs go to the container's stdout/stderr in a single consistent format (the web
-app and uvicorn share one handler). `docker compose` rotates them
-(`10m` × 3 files); inspect them with:
+Logs go to the container's stdout in a single consistent format shared by the
+web application and Uvicorn. Both the standalone `docker run` command above and
+`docker-compose.yml` cap Docker's `json-file` logs at 10 MB × 3 files. Inspect
+them with:
 
 ```bash
-docker compose logs -f --tail=200 selfgaming
+docker logs -f --tail=200 selfgaming
 docker logs -t --since 2h selfgaming
+# or, when running with Docker Compose:
+docker compose logs -f --tail=200 selfgaming
+```
+
+Example log lines:
+
+```text
+[2026-12-25T01:16:28.967+02:00] [INFO ] [selfgaming.web] SELFgaming started version=1.1.3 ...
+[2026-12-25T01:16:28.968+02:00] [INFO ] [selfgaming.scheduler] Scheduler started ...
+[2026-12-25T01:16:30.390+02:00] [INFO ] [selfgaming.web] [req=b799ab94a108] HTTP GET / 200 165.2ms client=172.22.0.1
+[2026-12-25T01:20:00.000+02:00] [INFO ] [selfgaming.steam_sync] [job=steam-playtime-ab12cd34] Steam playtime sync done: 42 games, +360s
 ```
 
 Optional environment variables:
 
 - `SELFGAMING_LOG_LEVEL` — `DEBUG`, `INFO` (default), `WARNING` or `ERROR`.
-- `SELFGAMING_LOG_FORMAT` — `text` (default) or `json` for structured logs.
+- `SELFGAMING_LOG_FORMAT` — `text` (default) or `json` for one-line structured
+  JSON logs (useful for Docker logging drivers and log collectors).
 - `SELFGAMING_TRUST_PROXY` — set to `1` only behind a trusted reverse proxy so
   client IPs in access logs come from `X-Forwarded-For`.
 
-Credentials (NPSSO, Steam API key, Telegram token, `Authorization` headers)
-are never logged; common secret shapes in error messages are redacted. Every
-HTTP response includes an `X-Request-ID` header that matches the `req=...`
-field in the logs. Sync jobs add a `job=...` id shared by their start, progress,
-warnings and completion/error lines.
+Notes:
+
+- `[uvicorn.error]` is Uvicorn's logger name for server/startup messages; the
+  actual severity is shown separately in `[INFO ]`, `[WARNING]` or `[ERROR]`.
+- Every HTTP response includes an `X-Request-ID` header that matches the
+  `req=...` field in the logs. Sync jobs add a `job=...` id shared by their
+  start, progress, warnings and completion/error lines.
+- Polling endpoints (`/sync-poll`, `/sync-friends-poll`, `/steam/sync-poll`) are
+  logged at `DEBUG` unless they fail or are slow; slow requests (>500 ms) are
+  logged as warnings.
+- Credentials (NPSSO, Steam API key, Telegram token, `Authorization` headers)
+  are never logged, and common secret shapes in error messages are redacted.
 
 ## Read-only integration API
 
