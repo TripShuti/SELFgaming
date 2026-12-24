@@ -3,9 +3,6 @@
 Self-hosted dashboard for PlayStation Network trophies and Steam achievements,
 with combined play-time statistics per day.
 
-A web-only fork of [psnTUI](https://github.com/TripShuti/psnTUI), extended with
-Steam library/achievement tracking.
-
 ![SELFgaming dashboard](selfgaming/demo.png)
 
 ## Features
