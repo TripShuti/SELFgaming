@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from selfgaming import auth, db, db_gamestats, db_steam, sync
+from selfgaming.log import get_logger, get_request_id, log_context
 from selfgaming.web.services.friend_service import FriendService
 from selfgaming.web.services.game_service import GameService
 from selfgaming.web.services.stats_service import StatsService
@@ -18,23 +19,26 @@ from selfgaming.web.utils import RARITY_COLORS, RARITY_LABELS, _auth_context, _m
 
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
+logger = get_logger("dashboard")
 router = APIRouter()
 
 _sync_status: dict[str, Any] = {}
 _sync_lock = threading.Lock()
 
 
-def _bg_sync(npsso: str, kind: str) -> None:
-    try:
-        if kind == "trophy":
-            result = sync.sync_trophies(npsso)
-        else:
-            result = sync.fetch_friends_leaderboard(npsso)
-        with _sync_lock:
-            _sync_status[kind] = {"running": False, "result": result, "error": None, "time": time.time()}
-    except Exception as e:
-        with _sync_lock:
-            _sync_status[kind] = {"running": False, "result": None, "error": str(e), "time": time.time()}
+def _bg_sync(npsso: str, kind: str, request_id: str | None = None) -> None:
+    with log_context(request_id=request_id):
+        try:
+            if kind == "trophy":
+                result = sync.sync_trophies(npsso)
+            else:
+                result = sync.fetch_friends_leaderboard(npsso)
+            with _sync_lock:
+                _sync_status[kind] = {"running": False, "result": result, "error": None, "time": time.time()}
+        except Exception as e:
+            logger.exception("Background %s sync failed", kind)
+            with _sync_lock:
+                _sync_status[kind] = {"running": False, "result": None, "error": str(e), "time": time.time()}
 
 
 def _start_sync(kind: str, npsso: str) -> str | None:
@@ -43,7 +47,9 @@ def _start_sync(kind: str, npsso: str) -> str | None:
         if st.get("running"):
             return "already running"
         _sync_status[kind] = {"running": True, "result": None, "error": None, "time": time.time()}
-    threading.Thread(target=_bg_sync, args=(npsso, kind), daemon=True).start()
+    threading.Thread(
+        target=_bg_sync, args=(npsso, kind, get_request_id()), daemon=True
+    ).start()
     return None
 
 
@@ -151,7 +157,9 @@ def trigger_sync(request: Request) -> HTMLResponse:
         )
     err = _start_sync("trophy", config["npsso"])
     if err:
+        logger.info("Manual trophy sync requested but already running")
         return HTMLResponse('<span style="color: var(--fg-dim);">⏳ Sync already in progress</span>')
+    logger.info("Manual trophy sync requested")
     return HTMLResponse(
         '<span style="color: var(--accent);">Sync started…</span>'
         '<span hx-get="/sync-poll" hx-trigger="every 2s" hx-target="#sync-msg" hx-swap="innerHTML"></span>'
@@ -192,7 +200,9 @@ def trigger_sync_friends(request: Request) -> HTMLResponse:
         )
     err = _start_sync("friends", config["npsso"])
     if err:
+        logger.info("Manual friends sync requested but already running")
         return HTMLResponse('<span style="color: var(--fg-dim);">⏳ Sync already in progress</span>')
+    logger.info("Manual friends sync requested")
     return HTMLResponse(
         '<span style="color: var(--accent);">Syncing friends…</span>'
         '<span hx-get="/sync-friends-poll" hx-trigger="every 2s" hx-target="#friends-sync-msg" hx-swap="innerHTML"></span>'

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from selfgaming import auth, sync, notifications
-from selfgaming.log import get_logger
+from selfgaming.log import get_logger, get_request_id, log_context, safe_error
 from selfgaming.web.scheduler import _load_schedule, _save_schedule
 from selfgaming.web.template import templates
 from selfgaming.web.utils import _auth_context
@@ -43,21 +43,29 @@ async def auth_submit(request: Request) -> HTMLResponse:
     npsso = str(form.get("npsso") or "").strip()
 
     if len(npsso) != 64:
+        logger.warning("NPSSO validation failed: expected 64 characters")
         return HTMLResponse('<span style="color: var(--err);">NPSSO must be exactly 64 characters</span>')
 
     result = auth.validate_npsso(npsso)
     if result is None:
+        logger.warning("NPSSO validation failed: PlayStation rejected the cookie")
         return HTMLResponse('<span style="color: var(--err);">Invalid NPSSO. Make sure you copied it correctly.</span>')
     online_id, account_id = result
 
     cfg = auth.load_config()
     cfg.update({"npsso": npsso, "online_id": online_id, "account_id": account_id})
     auth.save_config(cfg)
+    logger.info("PSN authenticated for %s; starting initial syncs", online_id)
+    request_id = get_request_id()
 
     def _run_both():
-        sync.sync_trophies(npsso)
-        time.sleep(30)
-        sync.fetch_friends_leaderboard(npsso)
+        with log_context(request_id=request_id):
+            try:
+                sync.sync_trophies(npsso)
+                time.sleep(30)
+                sync.fetch_friends_leaderboard(npsso)
+            except Exception:
+                logger.exception("Post-authentication sync failed")
     threading.Thread(target=_run_both, daemon=True).start()
 
     return HTMLResponse(
@@ -98,10 +106,12 @@ async def steam_auth(request: Request) -> HTMLResponse:
         api_key = cfg.get("steam_api_key", "")
     steam_input = str(form.get("steam_id") or "").strip()
     if not api_key or not steam_input:
+        logger.warning("Steam credential validation failed: missing API key or SteamID")
         return HTMLResponse('<span style="color: var(--err);">Enter both a Steam Web API key and a SteamID64 (or profile URL).</span>')
 
     result = await run_in_threadpool(validate_steam_credentials, api_key, steam_input)
     if result is None:
+        logger.warning("Steam credential validation failed: API rejected credentials or Steam is unreachable")
         return HTMLResponse('<span style="color: var(--err);">Could not validate Steam credentials. Check the API key, SteamID64 and network.</span>')
     steam_id, persona = result
     cfg.update({
@@ -155,7 +165,7 @@ async def telegram_settings(request: Request) -> HTMLResponse:
         try:
             await run_in_threadpool(notifications.send_telegram, settings, "SELFgaming: Telegram notifications are working.")
         except RuntimeError as exc:
-            logger.warning("Telegram test message failed")
+            logger.warning("Telegram test message failed: %s", safe_error(exc))
             return HTMLResponse(str(exc))
         logger.info("Telegram test message delivered")
         return HTMLResponse("Test message sent. Click Save to store these settings.")

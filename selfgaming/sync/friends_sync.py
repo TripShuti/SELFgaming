@@ -11,21 +11,22 @@ from psnawp_api.core.psnawp_exceptions import PSNAWPForbiddenError
 from .. import auth, db, notifications
 from .. import db_friends
 from ..sync import sync_lock
-from ..log import get_logger
+from ..log import get_logger, log_context, new_job_id, safe_error
 from .extractor import _DEFAULT_RATE_LIMIT, _ensure_request_timeout, ProgressCB
 
 logger = get_logger("friends_sync")
 
 
 def fetch_friends_leaderboard(npsso: str, progress_callback: ProgressCB = None) -> dict[str, Any]:
-    with sync_lock:
-        try:
-            result = _do_fetch_friends(npsso, progress_callback)
-        except Exception as exc:
-            notifications.record_failure(npsso, exc)
-            raise
-        notifications.record_success(npsso)
-        return result
+    with log_context(job_id=new_job_id("friends")):
+        with sync_lock:
+            try:
+                result = _do_fetch_friends(npsso, progress_callback)
+            except Exception as exc:
+                notifications.record_failure(npsso, exc)
+                raise
+            notifications.record_success(npsso)
+            return result
 
 
 def _do_fetch_friends(npsso: str, progress_callback: ProgressCB = None) -> dict[str, Any]:
@@ -41,6 +42,7 @@ def _do_fetch_friends(npsso: str, progress_callback: ProgressCB = None) -> dict[
         processed = 0
         private = 0
         errors = 0
+        title_errors = 0
         games_stored = 0
 
         total = len(friends)
@@ -78,8 +80,12 @@ def _do_fetch_friends(npsso: str, progress_callback: ProgressCB = None) -> dict[
                             "fetched_at": now,
                         })
                         games_stored += 1
-                except Exception:
-                    pass
+                except Exception as e:
+                    title_errors += 1
+                    logger.debug(
+                        "Could not fetch trophy titles for %s: %s",
+                        friend.online_id, safe_error(e),
+                    )
 
                 processed += 1
             except PSNAWPForbiddenError:
@@ -93,7 +99,10 @@ def _do_fetch_friends(npsso: str, progress_callback: ProgressCB = None) -> dict[
                 })
                 private += 1
             except Exception as e:
-                logger.warning("Error processing %s: %s", friend.online_id, e)
+                logger.warning(
+                    "Error processing friend %s: %s",
+                    friend.online_id, safe_error(e),
+                )
                 errors += 1
             if progress_callback:
                 progress_callback(i + 1, total, friend.online_id)
@@ -108,14 +117,21 @@ def _do_fetch_friends(npsso: str, progress_callback: ProgressCB = None) -> dict[
         conn.rollback()
         raise
     _elapsed = time.time() - _t0
+    if title_errors:
+        logger.warning(
+            "Friends sync: could not fetch trophy titles for %d friends",
+            title_errors,
+        )
     logger.info(
-        "Friends sync done: %d processed, %d private, %d errors (took %.1fs)",
-        processed, private, errors, _elapsed,
+        "Friends sync done: %d processed, %d private, %d errors, "
+        "%d title errors (took %.1fs)",
+        processed, private, errors, title_errors, _elapsed,
     )
     return {
         "processed": processed,
         "private": private,
         "errors": errors,
+        "title_errors": title_errors,
         "total": total,
         "games_stored": games_stored,
     }
@@ -144,4 +160,4 @@ def _sync_self(conn: sqlite3.Connection, client, now: str) -> None:
         if changed:
             auth.save_config(cfg)
     except Exception as e:
-        logger.error("Error storing self data: %s", e)
+        logger.error("Error storing self data: %s", safe_error(e))

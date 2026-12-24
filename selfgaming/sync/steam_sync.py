@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from threading import Lock
 
 from .. import db, db_steam
-from ..log import get_logger
+from ..log import get_logger, log_context, new_job_id, safe_error
 
 logger = get_logger("steam_sync")
 
@@ -129,7 +129,8 @@ def _fetch_game_achievements(api_key: str, steam_id: str, appid: int) -> list[di
         game = (schema_payload.get("game") or {})
         schema_achievements = ((game.get("availableGameStats") or {})
                                .get("achievements") or [])
-    except SteamAPIError:
+    except SteamAPIError as exc:
+        logger.debug("Steam achievements skipped app %s: %s", appid, safe_error(exc))
         return None
     if not schema_achievements:
         return []
@@ -138,7 +139,8 @@ def _fetch_game_achievements(api_key: str, steam_id: str, appid: int) -> list[di
         player_payload = _api_get("ISteamUserStats/GetPlayerAchievements/v1/", {
             "key": api_key, "steamid": steam_id, "appid": appid, "l": "english",
         })
-    except SteamAPIError:
+    except SteamAPIError as exc:
+        logger.debug("Steam achievements skipped app %s: %s", appid, safe_error(exc))
         return None
     playerstats = player_payload.get("playerstats") or {}
     if not playerstats.get("success", True):
@@ -186,111 +188,135 @@ def _fetch_game_achievements(api_key: str, steam_id: str, appid: int) -> list[di
 
 
 def sync_steam_playtime(api_key: str, steam_id: str) -> dict:
-    with _steam_sync_lock:
-        conn = db.get_conn()
-        sync_id = db_steam.start_steam_sync(conn, "playtime")
-        conn.commit()
-        try:
-            games = fetch_owned_games(api_key, steam_id)
-            games_updated = 0
-            seconds_added = 0
-            for game in games:
-                delta = db_steam.update_steam_game(conn, game)
-                games_updated += 1
-                seconds_added += delta
-            db_steam.finish_steam_sync(
-                conn, sync_id, "success",
-                games_updated=games_updated,
-            )
+    with log_context(job_id=new_job_id("steam-playtime")):
+        with _steam_sync_lock:
+            conn = db.get_conn()
+            sync_id = db_steam.start_steam_sync(conn, "playtime")
             conn.commit()
-            logger.info("Steam playtime sync done: %d games, +%ds", games_updated, seconds_added)
-            return {
-                "status": "success", "games_updated": games_updated,
-                "seconds_added": seconds_added,
-            }
-        except Exception as exc:
-            conn.rollback()
+            logger.info("Steam playtime sync started")
             try:
+                games = fetch_owned_games(api_key, steam_id)
+                games_updated = 0
+                seconds_added = 0
+                for game in games:
+                    delta = db_steam.update_steam_game(conn, game)
+                    games_updated += 1
+                    seconds_added += delta
                 db_steam.finish_steam_sync(
-                    conn, sync_id, "error", error_message=str(exc)
+                    conn, sync_id, "success",
+                    games_updated=games_updated,
                 )
                 conn.commit()
-            except Exception:
+                logger.info("Steam playtime sync done: %d games, +%ds", games_updated, seconds_added)
+                return {
+                    "status": "success", "games_updated": games_updated,
+                    "seconds_added": seconds_added,
+                }
+            except Exception as exc:
                 conn.rollback()
-            logger.error("Steam playtime sync failed: %s", exc)
-            return {"status": "error", "error": str(exc)}
+                error = safe_error(exc)
+                try:
+                    db_steam.finish_steam_sync(
+                        conn, sync_id, "error", error_message=error
+                    )
+                    conn.commit()
+                except Exception:
+                    conn.rollback()
+                logger.error(
+                    "Steam playtime sync failed (%s): %s",
+                    type(exc).__name__, error,
+                )
+                return {"status": "error", "error": error}
 
 
 def sync_steam_achievements(api_key: str, steam_id: str,
                             appids: list[int] | None = None,
                             recent_only: bool = False) -> dict:
-    with _steam_sync_lock:
-        conn = db.get_conn()
-        sync_id = db_steam.start_steam_sync(conn, "achievements")
-        conn.commit()
-        try:
-            if appids is not None:
-                targets = [int(a) for a in appids]
-            elif recent_only:
-                rows = conn.execute("""
-                    SELECT appid FROM steam_games
-                    WHERE (playtime_2weeks > 0 OR achievements_synced_at IS NULL)
-                      AND has_stats != 0 AND total_seconds > 0
-                """).fetchall()
-                targets = [int(r["appid"]) for r in rows]
-            else:
-                rows = conn.execute("""
-                    SELECT appid FROM steam_games
-                    WHERE has_stats != 0 AND total_seconds > 0
-                """).fetchall()
-                targets = [int(r["appid"]) for r in rows]
-
-            results: dict[int, list[dict] | None] = {}
-            if len(targets) > 1:
-                with ThreadPoolExecutor(max_workers=6) as pool:
-                    futures = {
-                        pool.submit(_fetch_game_achievements, api_key, steam_id, appid): appid
-                        for appid in targets
-                    }
-                    for future in as_completed(futures):
-                        appid = futures[future]
-                        try:
-                            results[appid] = future.result()
-                        except Exception:
-                            results[appid] = None
-            else:
-                for appid in targets:
-                    results[appid] = _fetch_game_achievements(api_key, steam_id, appid)
-
-            achievements_updated = 0
-            games_updated = 0
-            for appid, achievements in results.items():
-                if achievements is None:
-                    continue
-                db_steam.replace_steam_achievements(conn, appid, achievements)
-                games_updated += 1
-                achievements_updated += len(achievements)
-            db_steam.finish_steam_sync(
-                conn, sync_id, "success",
-                games_updated=games_updated, achievements_updated=achievements_updated,
-            )
+    with log_context(job_id=new_job_id("steam-achievements")):
+        with _steam_sync_lock:
+            conn = db.get_conn()
+            sync_id = db_steam.start_steam_sync(conn, "achievements")
             conn.commit()
-            logger.info(
-                "Steam achievements sync done: %d games, %d achievements (%d targets)",
-                games_updated, achievements_updated, len(targets),
-            )
-            return {
-                "status": "success", "games_updated": games_updated,
-                "achievements_updated": achievements_updated,
-            }
-        except Exception as exc:
-            conn.rollback()
             try:
+                if appids is not None:
+                    targets = [int(a) for a in appids]
+                elif recent_only:
+                    rows = conn.execute("""
+                        SELECT appid FROM steam_games
+                        WHERE (playtime_2weeks > 0 OR achievements_synced_at IS NULL)
+                          AND has_stats != 0 AND total_seconds > 0
+                    """).fetchall()
+                    targets = [int(r["appid"]) for r in rows]
+                else:
+                    rows = conn.execute("""
+                        SELECT appid FROM steam_games
+                        WHERE has_stats != 0 AND total_seconds > 0
+                    """).fetchall()
+                    targets = [int(r["appid"]) for r in rows]
+                logger.info("Steam achievements sync started for %d games", len(targets))
+
+                results: dict[int, list[dict] | None] = {}
+                if len(targets) > 1:
+                    with ThreadPoolExecutor(max_workers=6) as pool:
+                        futures = {
+                            pool.submit(_fetch_game_achievements, api_key, steam_id, appid): appid
+                            for appid in targets
+                        }
+                        for future in as_completed(futures):
+                            appid = futures[future]
+                            try:
+                                results[appid] = future.result()
+                            except Exception as exc:
+                                logger.warning(
+                                    "Steam achievements fetch failed for app %d: %s",
+                                    appid, safe_error(exc),
+                                )
+                                results[appid] = None
+                else:
+                    for appid in targets:
+                        results[appid] = _fetch_game_achievements(api_key, steam_id, appid)
+
+                achievements_updated = 0
+                games_updated = 0
+                skipped = 0
+                for appid, achievements in results.items():
+                    if achievements is None:
+                        skipped += 1
+                        continue
+                    db_steam.replace_steam_achievements(conn, appid, achievements)
+                    games_updated += 1
+                    achievements_updated += len(achievements)
                 db_steam.finish_steam_sync(
-                    conn, sync_id, "error", error_message=str(exc)
+                    conn, sync_id, "success",
+                    games_updated=games_updated, achievements_updated=achievements_updated,
                 )
                 conn.commit()
-            except Exception:
+                if skipped:
+                    logger.warning(
+                        "Steam achievements sync skipped %d of %d games",
+                        skipped, len(targets),
+                    )
+                logger.info(
+                    "Steam achievements sync done: %d games, %d achievements (%d targets, %d skipped)",
+                    games_updated, achievements_updated, len(targets), skipped,
+                )
+                return {
+                    "status": "success", "games_updated": games_updated,
+                    "achievements_updated": achievements_updated,
+                    "games_skipped": skipped,
+                }
+            except Exception as exc:
                 conn.rollback()
-            logger.error("Steam achievements sync failed: %s", exc)
-            return {"status": "error", "error": str(exc)}
+                error = safe_error(exc)
+                try:
+                    db_steam.finish_steam_sync(
+                        conn, sync_id, "error", error_message=error
+                    )
+                    conn.commit()
+                except Exception:
+                    conn.rollback()
+                logger.error(
+                    "Steam achievements sync failed (%s): %s",
+                    type(exc).__name__, error,
+                )
+                return {"status": "error", "error": error}

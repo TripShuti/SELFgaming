@@ -10,7 +10,7 @@ from psnawp_api.models.trophies.trophy_titles import BASE_PATH, API_PATH
 from .. import db, notifications
 from .. import db_gamestats
 from ..sync import sync_lock
-from ..log import get_logger
+from ..log import get_logger, log_context, new_job_id, safe_error
 from .extractor import (
     _DEFAULT_RATE_LIMIT,
     _ensure_request_timeout,
@@ -190,15 +190,16 @@ def _stored_trophy_count(conn: sqlite3.Connection, np_comm_id: str) -> int | Non
 
 
 def sync_trophies(npsso: str, progress_callback: ProgressCB = None) -> dict[str, Any]:
-    with sync_lock:
-        try:
-            result = _do_sync(npsso, progress_callback)
-        except Exception as exc:
-            notifications.record_failure(npsso, exc)
-            raise
-        if result.get("status") == "success":
-            notifications.record_success(npsso, trophies=True)
-        return result
+    with log_context(job_id=new_job_id("trophy")):
+        with sync_lock:
+            try:
+                result = _do_sync(npsso, progress_callback)
+            except Exception as exc:
+                notifications.record_failure(npsso, exc)
+                raise
+            if result.get("status") == "success":
+                notifications.record_success(npsso, trophies=True)
+            return result
 
 
 def _do_sync(npsso: str, progress_callback: ProgressCB = None) -> dict[str, Any]:
@@ -221,6 +222,7 @@ def _do_sync(npsso: str, progress_callback: ProgressCB = None) -> dict[str, Any]
         except sqlite3.Error as e:
             result["status"] = "error"
             result["error"] = f"Database connection failed: {e}"
+            logger.error("Trophy sync failed: %s", safe_error(result["error"]))
             return result
 
         conn.rollback()
@@ -242,11 +244,13 @@ def _do_sync(npsso: str, progress_callback: ProgressCB = None) -> dict[str, Any]
                 continue
             result["status"] = "error"
             result["error"] = f"Database locked after retries: {e}"
+            logger.error("Trophy sync failed: %s", safe_error(result["error"]))
             return result
 
     if conn is None:
         result["status"] = "error"
         result["error"] = "Database connection failed after retries"
+        logger.error("Trophy sync failed: %s", result["error"])
         return result
 
     try:
@@ -257,11 +261,15 @@ def _do_sync(npsso: str, progress_callback: ProgressCB = None) -> dict[str, Any]
         result["status"] = "error"
         notifications.record_failure(npsso, e)
         result["error"] = "NPSSO is no longer valid. Update it on /auth." if isinstance(e, notifications.AUTH_ERRORS) else "Could not connect to PlayStation. Try again later."
+        logger.error(
+            "Trophy sync failed to connect to PlayStation (%s): %s",
+            type(e).__name__, safe_error(e),
+        )
         db.finish_sync(conn, sync_id, "error", error_message=str(e))
         conn.commit()
         return result
 
-    logger.info("Starting trophy sync for %s", client.online_id)
+    logger.info("Trophy sync started for %s", client.online_id)
     _t0 = time.time()
     all_titles = list(client.trophy_titles(limit=None))
     logger.info("Found %d titles on account", len(all_titles))
@@ -396,10 +404,21 @@ def _do_sync(npsso: str, progress_callback: ProgressCB = None) -> dict[str, Any]
     except Exception as e:
         result["status"] = "error"
         result["error"] = f"Failed to finalise sync: {e}"
+        logger.error("Trophy sync failed to finalise: %s", safe_error(e))
 
-    logger.info(
-        "Sync done: +%d trophies, %d games (took %.1fs, %d warnings)",
-        result["trophies_added"], result["games_updated"],
-        _elapsed, len(result.get("warnings", [])),
-    )
+    from ..sync import write_sync_log
+
+    write_sync_log(result["warnings"])
+    if result["status"] == "success":
+        logger.info(
+            "Trophy sync done: +%d trophies, %d games (took %.1fs, %d warnings)",
+            result["trophies_added"], result["games_updated"],
+            _elapsed, len(result.get("warnings", [])),
+        )
+    else:
+        logger.error(
+            "Trophy sync finished with error: %s (took %.1fs, %d warnings)",
+            safe_error(result.get("error") or "unknown error"),
+            _elapsed, len(result.get("warnings", [])),
+        )
     return result

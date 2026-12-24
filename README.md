@@ -114,6 +114,30 @@ automatically, so an existing server volume keeps working.
 > some Docker Desktop setups), set `TZ=Your/Timezone` in the container
 > environment instead.
 
+## Logging
+
+Logs go to the container's stdout/stderr in a single consistent format (the web
+app and uvicorn share one handler). `docker compose` rotates them
+(`10m` × 3 files); inspect them with:
+
+```bash
+docker compose logs -f --tail=200 selfgaming
+docker logs -t --since 2h selfgaming
+```
+
+Optional environment variables:
+
+- `SELFGAMING_LOG_LEVEL` — `DEBUG`, `INFO` (default), `WARNING` or `ERROR`.
+- `SELFGAMING_LOG_FORMAT` — `text` (default) or `json` for structured logs.
+- `SELFGAMING_TRUST_PROXY` — set to `1` only behind a trusted reverse proxy so
+  client IPs in access logs come from `X-Forwarded-For`.
+
+Credentials (NPSSO, Steam API key, Telegram token, `Authorization` headers)
+are never logged; common secret shapes in error messages are redacted. Every
+HTTP response includes an `X-Request-ID` header that matches the `req=...`
+field in the logs. Sync jobs add a `job=...` id shared by their start, progress,
+warnings and completion/error lines.
+
 ## Read-only integration API
 
 Set `SELFGAMING_API_KEY` in the container environment (for example in the

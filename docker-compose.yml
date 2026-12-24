@@ -11,4 +11,12 @@ services:
     environment:
       SELFGAMING_API_KEY: ${SELFGAMING_API_KEY:-}
       PSNSELF_API_KEY: ${PSNSELF_API_KEY:-}
+      SELFGAMING_LOG_LEVEL: ${SELFGAMING_LOG_LEVEL:-INFO}
+      SELFGAMING_LOG_FORMAT: ${SELFGAMING_LOG_FORMAT:-text}
+      SELFGAMING_TRUST_PROXY: ${SELFGAMING_TRUST_PROXY:-0}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped

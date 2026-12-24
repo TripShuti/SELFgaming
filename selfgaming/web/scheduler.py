@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from threading import RLock
 
 from selfgaming import auth, db, notifications
-from selfgaming.log import get_logger
+from selfgaming.log import get_logger, safe_error
 from selfgaming.sync import sync_steam_achievements, sync_steam_playtime, sync_trophies
 
 SCHEDULE_PATH = auth.get_config_path().parent / "schedule.json"
@@ -145,13 +145,19 @@ def _steam_scheduler_tick() -> None:
                         "steam_retry_at": retry_at,
                         "steam_last_error_at": time.time(),
                         "steam_blocked_credentials": cred_hash if blocked else None})
-        logger.error("Daily auto Steam sync failed (%s); %s", type(exc).__name__,
-                     "waiting for updated credentials" if blocked else
-                     f"retry scheduled for {datetime.fromtimestamp(retry_at).isoformat()}")
+        logger.error(
+            "Daily auto Steam sync failed (%s): %s; %s",
+            type(exc).__name__, safe_error(exc),
+            "waiting for updated credentials" if blocked else
+            f"retry scheduled for {datetime.fromtimestamp(retry_at).isoformat()}",
+        )
         return
     ach = sync_steam_achievements(api_key, steam_id, recent_only=False)
     if ach.get("status") != "success":
-        logger.warning("Scheduled Steam achievements sync failed: %s", ach.get("error"))
+        logger.warning(
+            "Scheduled Steam achievements sync failed: %s",
+            safe_error(ach.get("error") or "unknown error"),
+        )
     finished = time.time()
     finished_local = datetime.fromtimestamp(finished)
     next_day = finished_local.date() + timedelta(days=finished_local.hour >= 23)
@@ -224,9 +230,12 @@ def _psn_scheduler_tick() -> None:
         _save_schedule({"retry_count": retry_count,
                         "retry_at": retry_at,
                         "blocked_token": token_hash if blocked else None})
-        logger.error("Daily auto sync failed (%s); %s", type(exc).__name__,
-                     "waiting for updated NPSSO" if blocked else
-                     f"retry scheduled for {datetime.fromtimestamp(retry_at).isoformat()}")
+        logger.error(
+            "Daily auto sync failed (%s): %s; %s",
+            type(exc).__name__, safe_error(exc),
+            "waiting for updated NPSSO" if blocked else
+            f"retry scheduled for {datetime.fromtimestamp(retry_at).isoformat()}",
+        )
         return
     finished = time.time()
     finished_local = datetime.fromtimestamp(finished)

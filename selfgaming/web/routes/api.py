@@ -5,23 +5,34 @@ import os
 import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from selfgaming import db, db_steam
+from selfgaming.log import get_logger
 
+logger = get_logger("api")
 bearer = HTTPBearer(auto_error=False)
 
 
 def require_api_key(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> None:
     expected = (os.environ.get("SELFGAMING_API_KEY")
                 or os.environ.get("PSNSELF_API_KEY") or "").strip()
     if not expected:
+        logger.warning(
+            "Integration API rejected request: API is disabled (%s %s)",
+            request.method, request.url.path,
+        )
         raise HTTPException(503, "Integration API is disabled: configure SELFGAMING_API_KEY")
     if (credentials is None or credentials.scheme.lower() != "bearer"
             or not secrets.compare_digest(credentials.credentials.encode(), expected.encode())):
+        logger.warning(
+            "Integration API rejected request: invalid or missing API key (%s %s)",
+            request.method, request.url.path,
+        )
         raise HTTPException(401, "Invalid API key", headers={"WWW-Authenticate": "Bearer"})
 
 

@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import sys
 
+from .log import setup_logging
+
 
 def headless_sync() -> None:
     from . import auth, db, sync
@@ -111,6 +113,7 @@ def headless_sync_friends() -> None:
 
 
 def main():
+    setup_logging()
     parser = argparse.ArgumentParser(
         prog="selfgaming",
         description="PSN + Steam gaming dashboard — web dashboard + CLI sync",
