@@ -34,7 +34,7 @@
         style="border-color: var(--secondary); color: var(--fg);">
     </div>
 
-    <div class="flex gap-3 mt-4">
+    <div class="flex gap-3 mt-4 flex-wrap items-center">
       <button
         id="auth-save"
         class="text-xs px-4 py-1.5 border"
@@ -45,6 +45,12 @@
         hx-swap="innerHTML">
         Validate &amp; Save
       </button>
+      {% if authenticated %}
+      <button type="button" class="text-xs px-4 py-1.5 border"
+              style="border-color: var(--primary); color: var(--primary);"
+              hx-post="/sync" hx-target="#psn-sync-msg" hx-swap="innerHTML">Sync now</button>
+      <span id="psn-sync-msg" class="text-xs"></span>
+      {% endif %}
     </div>
 
     <div id="auth-status" class="mt-4 text-sm"></div>
@@ -67,15 +73,6 @@
         <label class="block">SteamID64 or profile URL
           <input name="steam_id" value="{{ steam_id_value or '' }}" placeholder="7656119… or https://steamcommunity.com/id/name"
                  class="w-full mt-2 px-3 py-2 bg-transparent border" style="border-color: var(--secondary);">
-        </label>
-        <label class="flex items-center gap-3 cursor-pointer">
-          <input type="checkbox" name="steam_sync_enabled" value="1" {% if steam_sync_enabled %}checked{% endif %}>
-          <span style="color: var(--fg-dim);">Sync Steam play time automatically</span>
-        </label>
-        <label class="block">Steam sync interval (minutes)
-          <input type="number" name="steam_sync_interval_minutes" min="15" max="1440"
-                 value="{{ steam_sync_interval_minutes }}" class="w-32 mt-2 px-3 py-2 bg-transparent border"
-                 style="border-color: var(--secondary);">
         </label>
         <div class="flex gap-3 flex-wrap items-center">
           <button class="px-4 py-1.5 border" style="border-color: var(--accent); color: var(--accent);">Validate &amp; Save</button>
@@ -151,6 +148,45 @@
       </div>
       <div id="schedule-status" class="text-sm"></div>
     </div>
+
+    {% if steam_configured %}
+    <div class="mt-6 pt-5 border-t" style="border-color: var(--secondary);">
+      <div class="text-sm space-y-3">
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input
+            id="steam-daily-sync"
+            name="steam_daily_sync_enabled"
+            type="checkbox"
+            value="1"
+            {% if steam_sync_enabled %}checked{% endif %}
+            class="w-4 h-4 accent-color"
+            style="accent-color: var(--accent);">
+          <span style="color: var(--fg-dim);">Sync Steam daily between 23:00–00:00 (random minute). Missed runs resume when the server is back online.</span>
+        </label>
+        {% if steam_last_auto_sync_date %}
+          <div class="text-xs" style="color: var(--accent);">
+            Last automatic Steam sync attempt: {{ steam_last_auto_sync_date }}
+          </div>
+        {% else %}
+          <div class="text-xs" style="color: var(--fg-dim);">
+            No automatic Steam sync attempts recorded yet
+          </div>
+        {% endif %}
+        <div class="flex gap-3 mt-4">
+          <button
+            class="text-xs px-4 py-1.5 border"
+            style="border-color: var(--accent); color: var(--accent);"
+            hx-post="/auth/steam-schedule"
+            hx-include="#steam-daily-sync"
+            hx-target="#steam-schedule-status"
+            hx-swap="innerHTML">
+            Save
+          </button>
+        </div>
+        <div id="steam-schedule-status" class="text-sm"></div>
+      </div>
+    </div>
+    {% endif %}
   </div>
 </div>
 

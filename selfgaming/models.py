@@ -15,6 +15,7 @@ class Game:
     earned_silver: int
     earned_bronze: int
     np_title_id: str = ""
+    title_icon_url: Optional[str] = None
     last_updated_datetime: Optional[str] = None
     play_seconds: int = 0
 
@@ -31,6 +32,7 @@ class Game:
             earned_silver=row["earned_silver"],
             earned_bronze=row["earned_bronze"],
             np_title_id=row.get("np_title_id", ""),
+            title_icon_url=row.get("title_icon_url"),
             last_updated_datetime=row.get("last_updated_datetime"),
             play_seconds=row.get("play_seconds", 0),
         )

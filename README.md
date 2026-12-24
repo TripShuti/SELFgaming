@@ -19,8 +19,7 @@ Steam library/achievement tracking.
 - **Unified play-time calendar** — daily totals, month totals, day details and
   range selection include both PSN and Steam
 - **Friends leaderboard** — compare PSN trophy progress with friends
-- **Auto sync** — daily PSN sync with recovery after downtime; configurable
-  automatic Steam play-time sync (default every 60 minutes)
+- **Auto sync** — daily PSN and Steam sync with recovery after downtime
   > **Note:** Friend sync is manual-only, by design, for your safety
 - **Manual play time** — set play time for PSN games without PSN tracking
 
@@ -53,8 +52,8 @@ cookie and, optionally, Steam Web API credentials.
 2. Make sure your Steam profile **Game details** privacy is public.
 3. On `/auth`, enter the API key and your SteamID64 (or a full profile URL,
    including custom `/id/<name>` URLs).
-4. Optionally change the automatic Steam sync interval (15–1440 minutes). The
-   default is 60 minutes.
+4. Automatic Steam sync runs daily between 23:00 and 00:00 (random minute)
+   and can be toggled under **Auto Sync Schedule**.
 
 The first Steam sync records a baseline total for every game without writing
 the whole historical total into today's calendar. Subsequent syncs record only
@@ -149,6 +148,8 @@ After downtime, an overdue run starts about a minute after startup; multiple
 missed days require only one sync. A successful manual sync also satisfies an
 overdue run. Network failures retry after 5, 15, then 30 minutes (every 30
 minutes thereafter). Invalid NPSSO pauses retries until the token is replaced.
-Steam play-time sync follows its configured interval and retries after 5 minutes
-on failure. Schedule writes are atomic, and attempts are tracked separately
-from success.
+Daily Steam play-time and achievement sync follows the same rule: a random
+evening minute, catch-up after downtime, manual-sync satisfaction and backoff
+retries after 5, 15, then 30 minutes. An invalid Steam Web API key pauses
+retries until credentials are updated. Schedule writes are atomic, and
+attempts are tracked separately from success.

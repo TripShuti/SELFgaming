@@ -11,24 +11,6 @@
       <span class="term-card__title">Games ({{ games|length }} PSN · {{ steam_games|length }} Steam)</span>
 
       <div class="flex flex-wrap gap-2 items-center mt-3 mb-1">
-        <button
-          class="text-xs px-2 py-0.5 border whitespace-nowrap"
-          style="border-color: var(--secondary); color: var(--fg-dim);"
-          hx-post="/sync"
-          hx-target="#sync-msg"
-          hx-swap="innerHTML">
-          Sync PSN
-        </button>
-        {% if steam_configured %}
-        <button
-          class="text-xs px-2 py-0.5 border whitespace-nowrap"
-          style="border-color: var(--secondary); color: var(--fg-dim);"
-          hx-post="/steam/sync"
-          hx-target="#steam-sync-msg"
-          hx-swap="innerHTML">
-          Sync Steam
-        </button>
-        {% endif %}
         <button id="src-all" class="text-xs px-2 py-0.5 border whitespace-nowrap" onclick="filterSource('all')"
                 style="border-color: var(--accent); color: var(--accent);">All</button>
         <button id="src-psn" class="text-xs px-2 py-0.5 border whitespace-nowrap" onclick="filterSource('psn')"
@@ -43,8 +25,6 @@
         </button>
         <span id="filter-active" class="hidden" style="color: var(--accent);">(filtered)</span>
         {% endif %}
-        <span id="sync-msg" class="text-xs" style="color: var(--fg-dim);"></span>
-        <span id="steam-sync-msg" class="text-xs" style="color: var(--fg-dim);"></span>
         <input
           id="game-search"
           type="text"
@@ -82,8 +62,9 @@
                   data-updated="{{ g.last_updated_datetime or '0000' }}"
                   data-play-seconds="{{ g.play_seconds }}">
               <td class="py-1 px-2">
-                <a href="/game/{{ g.np_communication_id }}" class="hover:underline" style="color: var(--fg);">
-                  {{ g.title_name }}
+                <a href="/game/{{ g.np_communication_id }}" class="hover:underline flex items-center gap-2" style="color: var(--fg);">
+                  {% if g.title_icon_url %}<img src="{{ g.title_icon_url }}" alt="" class="w-4 h-4 shrink-0 object-contain">{% endif %}
+                  <span>{{ g.title_name }}</span>
                 </a>
               </td>
               <td class="py-1 px-2 text-center hidden sm:table-cell" style="color: var(--primary);">PSN</td>
@@ -204,7 +185,7 @@
   <div class="flex flex-col gap-8">
 
     <!-- Player + Play Time side by side -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-8">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 items-start">
       <div class="term-card p-4" style="position: relative;">
         <span class="term-card__title accent">Player</span>
         {% if self_stats %}
@@ -223,6 +204,12 @@
           {% else %}
           <div style="color: var(--fg-dim);">Not synced yet</div>
           {% endif %}
+          <div class="pt-1.5 mt-1.5 border-t space-y-1" style="border-color: var(--secondary);">
+            <div>PSN play time <span style="color: var(--fg);">{{ psn_total_seconds|fmt_hms }}</span></div>
+            {% if steam_configured or steam_games %}
+            <div>Steam play time <span style="color: var(--fg);">{{ steam_counts.seconds|fmt_hms }}</span></div>
+            {% endif %}
+          </div>
         </div>
       </div>
 
@@ -244,28 +231,6 @@
       </div>
     </div>
 
-    {% if steam_configured or steam_games %}
-    <div class="term-card p-4">
-      <span class="term-card__title accent">Steam</span>
-      <div class="mt-3 text-xs sm:text-sm space-y-1.5" style="color: var(--fg-dim);">
-        {% if steam_persona_name %}
-        <div>Player <span style="color: var(--fg);">{{ steam_persona_name }}</span></div>
-        {% elif steam_id %}
-        <div>SteamID <span style="color: var(--fg);">{{ steam_id }}</span></div>
-        {% else %}
-        <div><a href="/auth" class="underline" style="color: var(--accent);">Configure Steam on /auth</a></div>
-        {% endif %}
-        {% if steam_games %}
-        <div>Games <span style="color: var(--fg);">{{ steam_counts.games }}</span></div>
-        <div>Achievements <span style="color: var(--fg);">{{ steam_counts.unlocked }}/{{ steam_counts.total }}</span></div>
-        <div>Total play time <span style="color: var(--fg);">{{ steam_counts.seconds|fmt_hms }}</span></div>
-        {% endif %}
-        {% if steam_last_sync %}
-        <div class="text-xs">Last sync: {{ steam_last_sync.finished_at or steam_last_sync.started_at }} ({{ steam_last_sync.status }})</div>
-        {% endif %}
-      </div>
-    </div>
-    {% endif %}
 
     <div class="term-card p-4">
       <span class="term-card__title">Weekly Activity</span>

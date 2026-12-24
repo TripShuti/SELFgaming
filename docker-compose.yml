@@ -3,7 +3,7 @@ services:
     container_name: selfgaming
     build: .
     ports:
-      - "8420:8420"
+      - "8430:8430"
     volumes:
       - ~/.config/selfgaming:/root/.config/selfgaming
       - /etc/localtime:/etc/localtime:ro

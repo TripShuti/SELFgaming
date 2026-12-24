@@ -6,7 +6,7 @@ COPY . .
 
 RUN pip install --no-cache-dir .[web]
 
-EXPOSE 8420
+EXPOSE 8430
 
 VOLUME ["/root/.config/selfgaming"]
 

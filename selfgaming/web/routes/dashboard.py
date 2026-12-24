@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
-from selfgaming import auth, db, db_steam, sync
+from selfgaming import auth, db, db_gamestats, db_steam, sync
 from selfgaming.web.services.friend_service import FriendService
 from selfgaming.web.services.game_service import GameService
 from selfgaming.web.services.stats_service import StatsService
@@ -59,6 +59,7 @@ def dashboard(request: Request) -> HTMLResponse:
     recent = gs.get_recent(limit=8)
     heatmap = ss.build_heatmap(today)
     playtime = ss.get_playtime_summary(today)
+    psn_total_seconds = db_gamestats.get_total_play_time(conn)
     rarest = gs.get_rarest(limit=5)
     steam_games = db_steam.get_steam_games(conn)
     steam_counts = db_steam.get_steam_counts(conn)
@@ -75,6 +76,7 @@ def dashboard(request: Request) -> HTMLResponse:
         **ac, "active": "dashboard",
         "games": games, "recent": recent, "heatmap": heatmap,
         "playtime": playtime,
+        "psn_total_seconds": psn_total_seconds,
         "rarest": rarest, "self_stats": self_stats,
         "steam_games": steam_games, "steam_counts": steam_counts,
         "steam_rarest": steam_rarest, "steam_recent": steam_recent,

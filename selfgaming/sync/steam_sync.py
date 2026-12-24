@@ -15,7 +15,7 @@ from ..log import get_logger
 logger = get_logger("steam_sync")
 
 STEAM_API = "https://api.steampowered.com"
-STEAM_ICON = "https://media.steampowered.com/steamcommunity/public/images/apps/{appid}/{icon}.jpg"
+STEAM_ICON = "https://shared.akamai.steamstatic.com/community_assets/images/apps/{appid}/{icon}.jpg"
 _HTTP_TIMEOUT = 20
 _steam_sync_lock = Lock()
 

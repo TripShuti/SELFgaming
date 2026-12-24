@@ -33,7 +33,7 @@ def auth_page(request: Request) -> HTMLResponse:
         "steam_id_value": cfg.get("steam_id", ""),
         "steam_key_saved": bool(cfg.get("steam_api_key")),
         "steam_sync_enabled": sc.get("steam_sync_enabled", True),
-        "steam_sync_interval_minutes": sc.get("steam_sync_interval_minutes", 60),
+        "steam_last_auto_sync_date": sc.get("steam_last_auto_sync_date"),
     })
 
 
@@ -76,6 +76,17 @@ async def auth_schedule(request: Request) -> HTMLResponse:
     return HTMLResponse(f'<span style="color: var(--accent);">✓ Auto sync {status}</span>')
 
 
+@router.post("/auth/steam-schedule")
+async def steam_schedule(request: Request) -> HTMLResponse:
+    form = await request.form()
+    enabled = str(form.get("steam_daily_sync_enabled", "0")).strip() in ("1", "true", "on")
+    _save_schedule({"steam_sync_enabled": enabled,
+                    "steam_retry_at": None, "steam_retry_count": 0})
+    logger.info("Daily Steam sync %s by user", "enabled" if enabled else "disabled")
+    status = "enabled ✓ — runs daily between 23:00 and 00:00; missed runs resume automatically" if enabled else "disabled"
+    return HTMLResponse(f'<span style="color: var(--accent);">✓ Steam auto sync {status}</span>')
+
+
 @router.post("/auth/steam")
 async def steam_auth(request: Request) -> HTMLResponse:
     from selfgaming.sync.steam_sync import validate_steam_credentials
@@ -100,23 +111,22 @@ async def steam_auth(request: Request) -> HTMLResponse:
     })
     auth.save_config(cfg)
 
-    enabled_raw = str(form.get("steam_sync_enabled", "0")).strip().lower()
-    enabled = enabled_raw in ("1", "true", "on", "yes")
-    try:
-        interval = int(str(form.get("steam_sync_interval_minutes") or "60").strip())
-    except ValueError:
-        interval = 60
-    interval = max(15, min(interval, 1440))
+    schedule = _load_schedule()
+    if "steam_sync_enabled" in form:
+        enabled = str(form.get("steam_sync_enabled", "0")).strip().lower() in ("1", "true", "on", "yes")
+    else:
+        enabled = schedule.get("steam_sync_enabled", True)
     _save_schedule({
         "steam_sync_enabled": enabled,
-        "steam_sync_interval_minutes": interval,
-        "steam_next_sync_at": time.time() + interval * 60,
+        "steam_next_sync_at": None,
+        "steam_retry_at": None,
+        "steam_retry_count": 0,
+        "steam_blocked_credentials": None,
     })
 
     from selfgaming.web.routes.steam import start_steam_sync
     start_steam_sync()
-    logger.info("Steam credentials saved (persona=%s, auto_sync=%s, interval=%dm)",
-                persona, enabled, interval)
+    logger.info("Steam credentials saved (persona=%s, auto_sync=%s)", persona, enabled)
     return HTMLResponse(
         f'<span style="color: var(--accent);">✓ Steam connected as {persona}! '
         f'Steam sync started in background.</span>'

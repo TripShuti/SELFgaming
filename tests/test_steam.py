@@ -98,6 +98,23 @@ class TestSteamAchievements:
         assert result[0]["global_percent"] == 12.5
 
 
+class TestSteamIcons:
+    def test_owned_games_uses_community_assets_icon_url(self, monkeypatch) -> None:
+        monkeypatch.setattr(steam_sync, "_api_get", lambda path, params: {
+            "response": {"games": [{
+                "appid": 570, "name": "Dota 2",
+                "img_icon_url": "48eb825bb93787945065b460bdc109e395384ebf",
+                "has_community_visible_stats": False,
+                "playtime_forever": 10,
+            }]},
+        })
+        games = steam_sync.fetch_owned_games("key", "76561198000000000")
+        assert games[0]["icon_url"] == (
+            "https://shared.akamai.steamstatic.com/community_assets/images/apps/"
+            "570/48eb825bb93787945065b460bdc109e395384ebf.jpg"
+        )
+
+
 class TestCombinedStats:
     def test_dashboard_calendar_and_details_include_steam(self, conn: sqlite3.Connection) -> None:
         from selfgaming import db as db_module
@@ -140,6 +157,8 @@ class TestSteamRoutes:
         monkeypatch.setattr(auth, "CONFIG_PATH", tmp_path / "config.json")
         monkeypatch.setattr(auth, "DB_PATH", tmp_path / "trophies.db")
         monkeypatch.setattr("selfgaming.web.app._scheduler_loop", lambda: None)
+        monkeypatch.setattr("selfgaming.web.scheduler.SCHEDULE_PATH",
+                            tmp_path / "schedule.json")
         db.set_db_path(tmp_path / "trophies.db")
         db.init_db()
         conn = db.get_conn()
@@ -158,6 +177,16 @@ class TestSteamRoutes:
         db.set_db_path(old_path)
         auth.CONFIG_PATH = old_config
         auth.DB_PATH = old_db
+
+    def test_steam_game_page_without_stats_shows_no_achievements(self, client) -> None:
+        conn = db.get_conn()
+        _seed_steam_game(conn, appid=570, name="Dota 2", forever=100)
+        conn.execute("UPDATE steam_games SET has_stats = 0 WHERE appid = 570")
+        conn.commit()
+        resp = client.get("/steam/game/570")
+        assert resp.status_code == 200
+        assert "This game has no achievements." in resp.text
+        assert "Achievements have not been synced yet" not in resp.text
 
     def test_steam_game_page_shows_achievements_without_trophy_tiers(self, client) -> None:
         resp = client.get("/steam/game/620")
@@ -204,5 +233,19 @@ class TestSteamRoutes:
         cfg = auth.load_config()
         assert cfg["steam_id"] == "76561198000000000"
         assert cfg["steam_persona_name"] == "Tester"
+        from selfgaming.web.scheduler import _load_schedule
+        schedule = _load_schedule()
+        assert schedule["steam_sync_enabled"] is True
+        assert "steam_sync_interval_minutes" not in schedule
         page = client.get("/auth")
         assert "secret" not in page.text
+
+
+    def test_steam_schedule_route_toggles_daily_sync(self, client) -> None:
+        from selfgaming.web.scheduler import _load_schedule
+        resp = client.post("/auth/steam-schedule", data={"steam_daily_sync_enabled": "1"})
+        assert resp.status_code == 200 and "enabled" in resp.text
+        assert _load_schedule()["steam_sync_enabled"] is True
+        resp = client.post("/auth/steam-schedule", data={})
+        assert resp.status_code == 200 and "disabled" in resp.text
+        assert _load_schedule()["steam_sync_enabled"] is False
