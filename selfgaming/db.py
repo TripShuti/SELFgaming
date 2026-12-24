@@ -208,10 +208,11 @@ def game_exists(conn: sqlite3.Connection, np_comm_id: str) -> bool:
 
 def get_games(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     return conn.execute("""
-        SELECT g.*, COALESCE(gs.total_seconds, 0) as play_seconds
+        SELECT g.*, COALESCE(gs.total_seconds, 0) as play_seconds,
+               gs.last_played AS last_played
         FROM games g
         LEFT JOIN game_stats gs ON gs.np_communication_id = g.np_communication_id
-        ORDER BY g.last_updated_datetime DESC NULLS LAST
+        ORDER BY COALESCE(gs.last_played, g.last_updated_datetime) DESC NULLS LAST
     """).fetchall()
 
 

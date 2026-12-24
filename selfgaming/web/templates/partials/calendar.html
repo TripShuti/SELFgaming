@@ -6,15 +6,15 @@
           class="px-2" style="color: var(--accent);">next &raquo;</button>
 </div>
 
-<div class="grid grid-cols-7 gap-1 text-xs mb-2" style="color: var(--fg-dim);">
+<div class="grid grid-cols-7 gap-0.5 sm:gap-1 text-xs mb-2" style="color: var(--fg-dim);">
   <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
 </div>
-<div class="grid grid-cols-7 gap-1">
+<div class="grid grid-cols-7 gap-0.5 sm:gap-1">
   {% for cell in cells %}
     {% if cell is none %}
     <div class="aspect-square"></div>
     {% else %}
-    <div class="aspect-square cal-cell flex flex-col items-center justify-center text-xs cursor-pointer border"
+    <div class="aspect-square cal-cell flex flex-col items-center justify-center text-[11px] sm:text-xs cursor-pointer border overflow-hidden"
          data-date="{{ cell.date }}"
          data-seconds="{{ cell.seconds }}"
          style="border-color: var(--surface); {% if cell.seconds %}background: var(--surface);{% endif %}"

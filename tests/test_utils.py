@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from selfgaming.web.utils import fmt_date, fmt_hms, _parse_play_time
+from selfgaming.web.utils import fmt_date, fmt_hms, fmt_ts_date, unix_timestamp, _parse_play_time
 
 
 def test_fmt_date_none() -> None:
@@ -51,3 +51,17 @@ def test_parse_play_time_minutes() -> None:
 def test_parse_play_time_invalid() -> None:
     assert _parse_play_time("") is None
     assert _parse_play_time("abc") is None
+
+
+def test_unix_timestamp_accepts_unix_and_iso() -> None:
+    assert unix_timestamp(1700000000) == 1700000000
+    assert unix_timestamp("2023-11-14T22:13:20Z") == 1700000000
+    assert unix_timestamp("2023-11-14T22:13:20+00:00") == 1700000000
+    assert unix_timestamp(None) == 0
+    assert unix_timestamp("not a date") == 0
+
+
+def test_fmt_ts_date_none_and_value() -> None:
+    assert fmt_ts_date(None) == "–"
+    assert fmt_ts_date(0) == "–"
+    assert fmt_ts_date(1700000000) != "–"

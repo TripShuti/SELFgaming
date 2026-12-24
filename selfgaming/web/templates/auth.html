@@ -2,21 +2,21 @@
 {% block title %}Auth · SELFgaming{% endblock %}
 {% block content %}
 
-<div class="max-w-lg mx-auto mt-8">
-  <div class="term-card p-6">
+<div class="max-w-lg mx-auto mt-4 sm:mt-8">
+  <div class="term-card p-4 sm:p-6">
     <span class="term-card__title accent">AUTHENTICATION</span>
 
     <div class="mt-4 text-sm space-y-4">
-      <div class="flex gap-3">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span style="color: var(--accent);">1.</span>
         <span style="color: var(--fg-dim);">Log into</span>
-        <a href="https://my.playstation.com" target="_blank" style="color: var(--primary);">my.playstation.com</a>
+        <a href="https://my.playstation.com" target="_blank" class="break-all" style="color: var(--primary);">my.playstation.com</a>
         <span style="color: var(--fg-dim);">in your browser</span>
       </div>
-      <div class="flex gap-3">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span style="color: var(--accent);">2.</span>
         <span style="color: var(--fg-dim);">Visit</span>
-        <span style="color: var(--primary);">ca.account.sony.com/api/v1/ssocookie</span>
+        <span class="break-all" style="color: var(--primary);">ca.account.sony.com/api/v1/ssocookie</span>
       </div>
       <div class="flex gap-3">
         <span style="color: var(--accent);">3.</span>
@@ -56,7 +56,7 @@
     <div id="auth-status" class="mt-4 text-sm"></div>
   </div>
 
-  <div class="term-card p-6 mt-6">
+  <div class="term-card p-4 sm:p-6 mt-4 sm:mt-6">
     <span class="term-card__title accent">Steam</span>
     <div class="mt-4 text-sm space-y-4">
       <p style="color: var(--fg-dim);">
@@ -89,7 +89,7 @@
     </div>
   </div>
 
-  <div class="term-card p-6 mt-6">
+  <div class="term-card p-4 sm:p-6 mt-4 sm:mt-6">
     <span class="term-card__title accent">Telegram notifications</span>
     <form class="mt-4 text-sm space-y-4" hx-post="/auth/telegram" hx-target="#telegram-status">
       <p style="color: var(--fg-dim);">Create a bot with <a class="underline" href="https://t.me/BotFather" target="_blank">@BotFather</a>, then open your bot and press Start. Get your numeric chat ID from <a class="underline" href="https://t.me/userinfobot" target="_blank">@userinfobot</a>.</p>
@@ -104,7 +104,7 @@
       </label>
       <label class="flex items-center gap-3"><input type="checkbox" name="telegram_enabled" value="1" {% if telegram.enabled %}checked{% endif %}> Notify when NPSSO becomes invalid</label>
       <p class="text-xs" style="color: var(--fg-dim);">Detected during sync. Enable daily auto sync below for unattended checks. One alert per incident.</p>
-      <div class="flex gap-3">
+      <div class="flex gap-3 flex-wrap">
         <button name="action" value="save" class="px-4 py-1.5 border" style="border-color: var(--accent); color: var(--accent);">Save</button>
         <button name="action" value="test" class="px-4 py-1.5 border" style="border-color: var(--primary); color: var(--primary);">Test message</button>
       </div>
@@ -112,17 +112,17 @@
     </form>
   </div>
 
-  <div class="term-card p-6 mt-6">
+  <div class="term-card p-4 sm:p-6 mt-4 sm:mt-6">
     <span class="term-card__title accent">Auto Sync Schedule</span>
     <div class="mt-4 text-sm space-y-3">
-      <label class="flex items-center gap-3 cursor-pointer">
+      <label class="flex items-start gap-3 cursor-pointer">
         <input
           id="daily-sync"
           name="daily_sync_enabled"
           type="checkbox"
           value="1"
           {% if daily_sync_enabled %}checked{% endif %}
-          class="w-4 h-4 accent-color"
+          class="w-4 h-4 accent-color mt-0.5 shrink-0"
           style="accent-color: var(--accent);">
         <span style="color: var(--fg-dim);">Sync trophies daily between 23:00–00:00 (random minute). Missed runs resume when the server is back online.</span>
       </label>
@@ -152,14 +152,14 @@
     {% if steam_configured %}
     <div class="mt-6 pt-5 border-t" style="border-color: var(--secondary);">
       <div class="text-sm space-y-3">
-        <label class="flex items-center gap-3 cursor-pointer">
+        <label class="flex items-start gap-3 cursor-pointer">
           <input
             id="steam-daily-sync"
             name="steam_daily_sync_enabled"
             type="checkbox"
             value="1"
             {% if steam_sync_enabled %}checked{% endif %}
-            class="w-4 h-4 accent-color"
+            class="w-4 h-4 accent-color mt-0.5 shrink-0"
             style="accent-color: var(--accent);">
           <span style="color: var(--fg-dim);">Sync Steam daily between 23:00–00:00 (random minute). Missed runs resume when the server is back online.</span>
         </label>

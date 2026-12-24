@@ -16,6 +16,7 @@ class TestGameFromRow:
             "earned_bronze": 50,
             "np_title_id": "TITLE001",
             "last_updated_datetime": "2024-12-25T10:00:00Z",
+            "last_played": "2024-12-26T10:00:00Z",
             "play_seconds": 36000,
         }
         g = Game.from_row(row)
@@ -26,6 +27,7 @@ class TestGameFromRow:
         assert g.earned_platinum == 1
         assert g.play_seconds == 36000
         assert g.np_title_id == "TITLE001"
+        assert g.last_played == "2024-12-26T10:00:00Z"
 
     def test_missing_optionals(self) -> None:
         row = {
@@ -41,6 +43,7 @@ class TestGameFromRow:
         g = Game.from_row(row)
         assert g.np_title_id == ""
         assert g.last_updated_datetime is None
+        assert g.last_played is None
         assert g.play_seconds == 0
 
 

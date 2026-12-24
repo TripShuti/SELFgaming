@@ -38,6 +38,10 @@
     position: absolute;
     top: -0.65em;
     left: 1rem;
+    max-width: calc(100% - 2rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     background: var(--bg);
     color: var(--primary);
     padding: 0 0.5rem;
@@ -73,14 +77,14 @@
 </head>
 <body class="min-h-screen">
   <header class="border-b" style="border-color: var(--secondary);">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-2">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
       <a href="/" class="text-base sm:text-lg font-extrabold tracking-wide whitespace-nowrap" style="color: var(--fg);">
         SELF<span style="color: var(--accent);">gaming</span><span class="cursor"></span>
       </a>
-      <nav class="flex flex-wrap gap-x-4 gap-y-1 sm:gap-6 text-xs sm:text-sm uppercase tracking-wide items-center justify-end">
+      <nav class="flex flex-wrap gap-x-4 gap-y-1 sm:gap-6 text-xs sm:text-sm uppercase tracking-wide items-center justify-end min-w-0">
         <a href="/" class="nav-link {% if active == 'dashboard' %}active{% endif %}">Dashboard</a>
         <a href="/friends" class="nav-link {% if active == 'friends' %}active{% endif %}">Friends</a>
-        <a href="/auth" class="nav-link {% if active == 'auth' %}active{% endif %}" style="color: var(--fg-dim);">
+        <a href="/auth" class="nav-link {% if active == 'auth' %}active{% endif %} max-w-[45vw] truncate" style="color: var(--fg-dim);"{% if authenticated %} title="{{ online_id }}"{% endif %}>
           {% if authenticated %}
             <span style="color: var(--accent);">✓</span> {{ online_id }}
           {% else %}

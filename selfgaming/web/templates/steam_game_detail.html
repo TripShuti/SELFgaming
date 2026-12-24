@@ -8,7 +8,7 @@
   <div class="flex items-center gap-3">
     {% if game.icon_url %}<img src="{{ game.icon_url }}" alt="" class="w-10 h-10">{% endif %}
     <div>
-      <span class="term-card__title accent">{{ game.name }}</span>
+      <span class="term-card__title accent" title="{{ game.name }}">{{ game.name }}</span>
       <div class="text-xs mt-2 flex gap-4 flex-wrap" style="color: var(--fg-dim);">
         <span style="color: var(--accent);">Steam</span>
         <span>AppID: {{ game.appid }}</span>

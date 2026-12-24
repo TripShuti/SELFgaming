@@ -6,44 +6,66 @@ with combined play-time statistics per day.
 A web-only fork of [psnTUI](https://github.com/TripShuti/psnTUI), extended with
 Steam library/achievement tracking.
 
+![SELFgaming dashboard](selfgaming/demo.png)
+
 ## Features
 
-- **Dashboard** — recent trophies and Steam achievements, weekly activity
-  heatmap, play-time overview, rarity cards, and a unified PSN + Steam games list
-  with PSN/Steam source filters
-- **Games** — sortable/searchable list of PSN games and Steam games with their
-  own progress views
+- **Dashboard** — unified PSN + Steam games table with source filters
+  (All / PSN / Steam), search, PSN game icons and sortable columns: name,
+  source, platform, progress, play time and last played time
+- **Player & play time** — trophy level and counts, separate total play time
+  for PSN and Steam, today/week/month totals, and a unified PSN + Steam play
+  time calendar with daily and monthly totals, day details and range selection
+- **Activity** — weekly trophy activity heatmap, recent trophies, recent Steam
+  achievements, rarest PSN trophies and rarest Steam achievements
 - **Game detail** — PSN trophy list with friend comparison; separate Steam
   achievement list (name, description, global %, unlock date, hidden state)
   with today/week/month play time
-- **Unified play-time calendar** — daily totals, month totals, day details and
-  range selection include both PSN and Steam
 - **Friends leaderboard** — compare PSN trophy progress with friends
-- **Auto sync** — daily PSN and Steam sync with recovery after downtime
+- **Auto sync** — daily PSN and Steam sync with catch-up after downtime,
+  retries with backoff and credential alerts
   > **Note:** Friend sync is manual-only, by design, for your safety
 - **Manual play time** — set play time for PSN games without PSN tracking
+- **Telegram notifications** — alerts when NPSSO becomes invalid
 
 Steam has no bronze/silver/gold/platinum trophy tiers, so its achievements are
 stored and displayed separately from PSN trophies. Games present on both
 platforms remain separate source entries, and their play time is summed in the
-calendar and totals.
+calendar and totals. Games with no achievements show a clear "no achievements"
+message, and Steam icons are loaded from the Steam community CDN.
 
 ## Quick Start (Docker)
 
 ```bash
-git clone https://github.com/TripShuti/selfgaming
-cd selfgaming
-docker compose up -d
+git clone https://github.com/TripShuti/SELFgaming.git
+cd SELFgaming
+cp .env.example .env   # optional: set SELFGAMING_API_KEY for the read-only API
+docker build -t selfgaming:latest .
+docker run -d --name selfgaming --restart unless-stopped \
+  -p 8430:8430 \
+  -v ~/.config/selfgaming:/root/.config/selfgaming \
+  -v /etc/localtime:/etc/localtime:ro \
+  -v /etc/timezone:/etc/timezone:ro \
+  --env-file .env \
+  selfgaming:latest
 ```
 
-Open [http://localhost:8420/auth](http://localhost:8420/auth), enter your NPSSO
+Open [http://localhost:8430/auth](http://localhost:8430/auth), enter your NPSSO
 cookie and, optionally, Steam Web API credentials.
+
+Alternatively, use Docker Compose (same port, volumes and environment):
+
+```bash
+docker compose up -d --build
+```
 
 ### Getting your NPSSO
 
 1. Log into [my.playstation.com](https://my.playstation.com)
 2. Visit `ca.account.sony.com/api/v1/ssocookie`
 3. Copy the 64-character NPSSO value from the JSON response
+4. Paste it on `/auth` and click **Validate & Save**; use **Sync now** on
+   `/auth` to trigger a manual trophy sync at any time
 
 ### Connecting Steam
 
@@ -52,12 +74,13 @@ cookie and, optionally, Steam Web API credentials.
 2. Make sure your Steam profile **Game details** privacy is public.
 3. On `/auth`, enter the API key and your SteamID64 (or a full profile URL,
    including custom `/id/<name>` URLs).
-4. Automatic Steam sync runs daily between 23:00 and 00:00 (random minute)
-   and can be toggled under **Auto Sync Schedule**.
+4. Use **Sync now** on `/auth` for a manual Steam sync, or enable the daily
+   schedule under **Auto Sync Schedule**.
 
 The first Steam sync records a baseline total for every game without writing
 the whole historical total into today's calendar. Subsequent syncs record only
 the play-time delta, attributed to the local date of `rtime_last_played`.
+Missed days are not reconstructed into per-day history.
 
 ## Manual Setup
 
@@ -65,6 +88,8 @@ the play-time delta, attributed to the local date of `rtime_last_played`.
 pip install ".[web]"
 python -m selfgaming.web
 ```
+
+The web server listens on port `8430` (`0.0.0.0:8430`).
 
 ## CLI Sync (headless / cron)
 
@@ -86,20 +111,24 @@ If `~/.config/selfgaming/` does not exist but the legacy
 `~/.config/psnself/` directory does, SELFgaming reuses the legacy directory
 automatically, so an existing server volume keeps working.
 
-> **Note:** The container mounts your host's `/etc/localtime` so automatic
-> syncs run in the correct local timezone. If that mount does not work on your
-> platform (e.g. some Docker Desktop setups), set `TZ=Your/Timezone` under
-> `environment:` in `docker-compose.yml`.
-
-## Credits
-
-Built on top of [psnTUI](https://github.com/TripShuti/psnTUI) by TripShuti.
+> **Note:** The standalone `docker run` command and compose file mount the
+> host's `/etc/localtime` and `/etc/timezone` so automatic syncs run in the
+> correct local timezone. If that mount does not work on your platform (e.g.
+> some Docker Desktop setups), set `TZ=Your/Timezone` in the container
+> environment instead.
 
 ## Read-only integration API
 
-Set `SELFGAMING_API_KEY` in your Docker/Dockhand environment and redeploy. The
-legacy name `PSNSELF_API_KEY` is also accepted. The API accepts
-`Authorization: Bearer <key>` independently of the Sony NPSSO cookie.
+Set `SELFGAMING_API_KEY` in the container environment (for example in the
+untracked `.env` file) and redeploy. The legacy name `PSNSELF_API_KEY` is also
+accepted. Requests require `Authorization: Bearer <key>`; this is independent
+of the Sony NPSSO cookie. If no key is configured, API endpoints return `503`;
+a missing or invalid key returns `401`.
+
+```bash
+curl -H "Authorization: Bearer $SELFGAMING_API_KEY" \
+  "http://localhost:8430/api/v1/games?q=game&limit=20"
+```
 
 PSN endpoints:
 - `GET /api/v1/games?q=...&limit=20&offset=0` — case-insensitive PSN library
@@ -140,16 +169,21 @@ at five-minute intervals while the application is running. A successful sync
 clears the incident. Credentials stay in the private config file; NPSSO and
 Steam API keys are never included in Telegram messages or the public API.
 
-### Recovery after downtime
+### Automatic sync and recovery after downtime
 
-Daily PSN trophy sync runs at a random minute between 23:00 and midnight in the
-server's local timezone. The next run is persisted in `schedule.json`.
+On `/auth`, **Auto Sync Schedule** has independent toggles for PSN trophies and
+Steam play time/achievements. Each schedule runs daily at a random minute
+between 23:00 and midnight in the server's local timezone, and the next run is
+persisted in `schedule.json`.
+
 After downtime, an overdue run starts about a minute after startup; multiple
 missed days require only one sync. A successful manual sync also satisfies an
 overdue run. Network failures retry after 5, 15, then 30 minutes (every 30
-minutes thereafter). Invalid NPSSO pauses retries until the token is replaced.
-Daily Steam play-time and achievement sync follows the same rule: a random
-evening minute, catch-up after downtime, manual-sync satisfaction and backoff
-retries after 5, 15, then 30 minutes. An invalid Steam Web API key pauses
-retries until credentials are updated. Schedule writes are atomic, and
-attempts are tracked separately from success.
+minutes thereafter). Invalid credentials (NPSSO or Steam Web API key returning
+HTTP 401/403) pause retries until the credentials are replaced, and the site
+shows an alert. Schedule writes are atomic, and attempts are tracked separately
+from success.
+
+## Credits
+
+Built on top of [psnTUI](https://github.com/TripShuti/psnTUI) by TripShuti.

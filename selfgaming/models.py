@@ -17,6 +17,7 @@ class Game:
     np_title_id: str = ""
     title_icon_url: Optional[str] = None
     last_updated_datetime: Optional[str] = None
+    last_played: Optional[str] = None
     play_seconds: int = 0
 
     @staticmethod
@@ -34,6 +35,7 @@ class Game:
             np_title_id=row.get("np_title_id", ""),
             title_icon_url=row.get("title_icon_url"),
             last_updated_datetime=row.get("last_updated_datetime"),
+            last_played=row.get("last_played"),
             play_seconds=row.get("play_seconds", 0),
         )
 

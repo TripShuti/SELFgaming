@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from selfgaming import auth, notifications
 
@@ -19,6 +19,31 @@ def fmt_date(d: str | None) -> str:
     if not d:
         return "–"
     return d[8:10] + "/" + d[5:7]
+
+
+def unix_timestamp(value) -> int:
+    """Return a unix timestamp for Steam unix values or PSN ISO dates."""
+    if value is None or value == "":
+        return 0
+    if isinstance(value, (int, float)):
+        return int(value)
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return 0
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return int(parsed.timestamp())
+
+
+def fmt_ts_date(value) -> str:
+    ts = unix_timestamp(value)
+    if not ts:
+        return "–"
+    try:
+        return datetime.fromtimestamp(ts).strftime("%d/%m")
+    except (OverflowError, OSError, ValueError):
+        return "–"
 
 
 def fmt_hms(total_seconds: int) -> str:

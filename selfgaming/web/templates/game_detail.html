@@ -5,7 +5,7 @@
 <a href="/" class="text-sm nav-link">&laquo; back to dashboard</a>
 
 <div class="term-card p-4 mt-4">
-  <span class="term-card__title accent">{{ game.title_name }}</span>
+  <span class="term-card__title accent" title="{{ game.title_name }}">{{ game.title_name }}</span>
   <div class="mt-2 text-sm flex gap-4 items-center">
     {% if game.title_icon_url %}<img src="{{ game.title_icon_url }}" alt="" class="w-10 h-10 shrink-0 object-contain">{% endif %}
     <div class="flex gap-6 flex-wrap" style="color: var(--fg-dim);">
@@ -59,7 +59,7 @@
           name="hours"
           type="text"
           placeholder="Set play time (e.g. 25.5 or 2h 30m)"
-          class="text-xs px-2 py-1 bg-transparent border outline-none flex-1 max-w-xs"
+          class="text-xs px-2 py-1 bg-transparent border outline-none flex-1 min-w-0 max-w-xs"
           style="border-color: var(--secondary); color: var(--fg);">
         <button
           class="text-xs px-2 py-0.5 border whitespace-nowrap"
