@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from psnself import auth, db
-from psnself.web.app import app
+from selfgaming import auth, db
+from selfgaming.web.app import app
 
 
 @pytest.fixture

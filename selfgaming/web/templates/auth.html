@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Auth · SELFgaming{% endblock %}
+{% block content %}
+
+<div class="max-w-lg mx-auto mt-8">
+  <div class="term-card p-6">
+    <span class="term-card__title accent">AUTHENTICATION</span>
+
+    <div class="mt-4 text-sm space-y-4">
+      <div class="flex gap-3">
+        <span style="color: var(--accent);">1.</span>
+        <span style="color: var(--fg-dim);">Log into</span>
+        <a href="https://my.playstation.com" target="_blank" style="color: var(--primary);">my.playstation.com</a>
+        <span style="color: var(--fg-dim);">in your browser</span>
+      </div>
+      <div class="flex gap-3">
+        <span style="color: var(--accent);">2.</span>
+        <span style="color: var(--fg-dim);">Visit</span>
+        <span style="color: var(--primary);">ca.account.sony.com/api/v1/ssocookie</span>
+      </div>
+      <div class="flex gap-3">
+        <span style="color: var(--accent);">3.</span>
+        <span style="color: var(--fg-dim);">Copy the 64-character NPSSO code from the JSON</span>
+      </div>
+    </div>
+
+    <div class="mt-6">
+      <input
+        id="npsso-input"
+        name="npsso"
+        type="password"
+        placeholder="Paste NPSSO code here"
+        class="w-full text-xs px-3 py-2 bg-transparent border outline-none"
+        style="border-color: var(--secondary); color: var(--fg);">
+    </div>
+
+    <div class="flex gap-3 mt-4">
+      <button
+        id="auth-save"
+        class="text-xs px-4 py-1.5 border"
+        style="border-color: var(--accent); color: var(--accent);"
+        hx-post="/auth"
+        hx-include="#npsso-input"
+        hx-target="#auth-status"
+        hx-swap="innerHTML">
+        Validate &amp; Save
+      </button>
+    </div>
+
+    <div id="auth-status" class="mt-4 text-sm"></div>
+  </div>
+
+  <div class="term-card p-6 mt-6">
+    <span class="term-card__title accent">Steam</span>
+    <div class="mt-4 text-sm space-y-4">
+      <p style="color: var(--fg-dim);">
+        Create a Web API key at
+        <a class="underline" href="https://steamcommunity.com/dev/apikey" target="_blank" style="color: var(--primary);">steamcommunity.com/dev/apikey</a>.
+        Your Steam profile <b>Game details</b> must be public so play time and achievements are visible.
+      </p>
+      <form class="space-y-4" hx-post="/auth/steam" hx-target="#steam-auth-status">
+        <label class="block">Steam Web API key
+          <input type="password" name="steam_api_key" autocomplete="new-password"
+                 placeholder="{{ 'Key saved — leave blank to keep' if steam_key_saved else 'Paste Steam Web API key' }}"
+                 class="w-full mt-2 px-3 py-2 bg-transparent border" style="border-color: var(--secondary);">
+        </label>
+        <label class="block">SteamID64 or profile URL
+          <input name="steam_id" value="{{ steam_id_value or '' }}" placeholder="7656119… or https://steamcommunity.com/id/name"
+                 class="w-full mt-2 px-3 py-2 bg-transparent border" style="border-color: var(--secondary);">
+        </label>
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="checkbox" name="steam_sync_enabled" value="1" {% if steam_sync_enabled %}checked{% endif %}>
+          <span style="color: var(--fg-dim);">Sync Steam play time automatically</span>
+        </label>
+        <label class="block">Steam sync interval (minutes)
+          <input type="number" name="steam_sync_interval_minutes" min="15" max="1440"
+                 value="{{ steam_sync_interval_minutes }}" class="w-32 mt-2 px-3 py-2 bg-transparent border"
+                 style="border-color: var(--secondary);">
+        </label>
+        <div class="flex gap-3 flex-wrap items-center">
+          <button class="px-4 py-1.5 border" style="border-color: var(--accent); color: var(--accent);">Validate &amp; Save</button>
+          {% if steam_configured %}
+          <button type="button" class="px-4 py-1.5 border"
+                  style="border-color: var(--primary); color: var(--primary);"
+                  hx-post="/steam/sync" hx-target="#steam-sync-msg" hx-swap="innerHTML">Sync now</button>
+          <span id="steam-sync-msg" class="text-xs"></span>
+          {% endif %}
+          {% if steam_persona_name %}<span class="text-xs" style="color: var(--fg-dim);">Connected: {{ steam_persona_name }}</span>{% endif %}
+        </div>
+        <div id="steam-auth-status" class="text-sm"></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="term-card p-6 mt-6">
+    <span class="term-card__title accent">Telegram notifications</span>
+    <form class="mt-4 text-sm space-y-4" hx-post="/auth/telegram" hx-target="#telegram-status">
+      <p style="color: var(--fg-dim);">Create a bot with <a class="underline" href="https://t.me/BotFather" target="_blank">@BotFather</a>, then open your bot and press Start. Get your numeric chat ID from <a class="underline" href="https://t.me/userinfobot" target="_blank">@userinfobot</a>.</p>
+      <label class="block">Bot token
+        <input type="password" name="bot_token" autocomplete="new-password" placeholder="{{ 'Token saved — leave blank to keep' if telegram_token_saved else 'Paste bot token' }}" class="w-full mt-2 px-3 py-2 bg-transparent border" style="border-color: var(--secondary);">
+      </label>
+      <label class="block">Chat ID
+        <input name="chat_id" value="{{ telegram.chat_id or '' }}" placeholder="123456789" class="w-full mt-2 px-3 py-2 bg-transparent border" style="border-color: var(--secondary);">
+      </label>
+      <label class="block">Authentication page URL (optional)
+        <input type="url" name="auth_url" value="{{ telegram.auth_url or '' }}" placeholder="https://your-selfgaming.example/auth" class="w-full mt-2 px-3 py-2 bg-transparent border" style="border-color: var(--secondary);">
+      </label>
+      <label class="flex items-center gap-3"><input type="checkbox" name="telegram_enabled" value="1" {% if telegram.enabled %}checked{% endif %}> Notify when NPSSO becomes invalid</label>
+      <p class="text-xs" style="color: var(--fg-dim);">Detected during sync. Enable daily auto sync below for unattended checks. One alert per incident.</p>
+      <div class="flex gap-3">
+        <button name="action" value="save" class="px-4 py-1.5 border" style="border-color: var(--accent); color: var(--accent);">Save</button>
+        <button name="action" value="test" class="px-4 py-1.5 border" style="border-color: var(--primary); color: var(--primary);">Test message</button>
+      </div>
+      <div id="telegram-status" role="status"></div>
+    </form>
+  </div>
+
+  <div class="term-card p-6 mt-6">
+    <span class="term-card__title accent">Auto Sync Schedule</span>
+    <div class="mt-4 text-sm space-y-3">
+      <label class="flex items-center gap-3 cursor-pointer">
+        <input
+          id="daily-sync"
+          name="daily_sync_enabled"
+          type="checkbox"
+          value="1"
+          {% if daily_sync_enabled %}checked{% endif %}
+          class="w-4 h-4 accent-color"
+          style="accent-color: var(--accent);">
+        <span style="color: var(--fg-dim);">Sync trophies daily between 23:00–00:00 (random minute). Missed runs resume when the server is back online.</span>
+      </label>
+      {% if last_auto_sync_date %}
+        <div class="text-xs" style="color: var(--accent);">
+          Last automatic sync attempt: {{ last_auto_sync_date }}
+        </div>
+      {% else %}
+        <div class="text-xs" style="color: var(--fg-dim);">
+          No automatic sync attempts recorded yet
+        </div>
+      {% endif %}
+      <div class="flex gap-3 mt-4">
+        <button
+          class="text-xs px-4 py-1.5 border"
+          style="border-color: var(--accent); color: var(--accent);"
+          hx-post="/auth/schedule"
+          hx-include="#daily-sync"
+          hx-target="#schedule-status"
+          hx-swap="innerHTML">
+          Save
+        </button>
+      </div>
+      <div id="schedule-status" class="text-sm"></div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

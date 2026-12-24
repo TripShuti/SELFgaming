@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from psnself.web.utils import fmt_date, fmt_hms, _parse_play_time
+from selfgaming.web.utils import fmt_date, fmt_hms, _parse_play_time
 
 
 def test_fmt_date_none() -> None:

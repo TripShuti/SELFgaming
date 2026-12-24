@@ -2,16 +2,16 @@ from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
-from psnself import auth, db
-from psnself.web.app import app
+from selfgaming import auth, db
+from selfgaming.web.app import app
 
 
 @pytest.fixture
 def api(tmp_path, monkeypatch):
     old_path = db.DB_PATH
-    monkeypatch.setenv('PSNSELF_API_KEY', 'local-test-key')
+    monkeypatch.setenv('SELFGAMING_API_KEY', 'local-test-key')
     monkeypatch.setattr(auth, 'CONFIG_PATH', tmp_path / 'config.json')
-    monkeypatch.setattr('psnself.web.app._scheduler_loop', lambda: None)
+    monkeypatch.setattr('selfgaming.web.app._scheduler_loop', lambda: None)
     db.set_db_path(tmp_path / 'api.db')
     db.init_db()
     conn = db.get_conn()
@@ -32,7 +32,7 @@ HEADERS = {'Authorization': 'Bearer local-test-key'}
 def test_disabled_and_auth(api, monkeypatch):
     assert api.get('/api/v1/games').status_code == 401
     assert api.get('/api/v1/games', headers={'Authorization': 'Bearer wrong'}).status_code == 401
-    monkeypatch.delenv('PSNSELF_API_KEY')
+    monkeypatch.delenv('SELFGAMING_API_KEY')
     assert api.get('/api/v1/games', headers=HEADERS).status_code == 503
 
 

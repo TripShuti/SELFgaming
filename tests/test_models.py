@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from psnself.models import Game, Trophy, GameStats, Friend, FriendGame
+from selfgaming.models import Game, Trophy, GameStats, Friend, FriendGame
 
 
 class TestGameFromRow:

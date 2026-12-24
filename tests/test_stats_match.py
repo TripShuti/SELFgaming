@@ -5,7 +5,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
 
-from psnself.sync.trophy_sync import _find_ts_stats
+from selfgaming.sync.trophy_sync import _find_ts_stats
 
 
 def _title(name: str, np_title_id: str | None = None) -> Any:

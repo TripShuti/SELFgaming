@@ -1,6 +1,6 @@
 from unittest.mock import Mock
 
-from psnself import auth, notifications
+from selfgaming import auth, notifications
 from tests.test_routes import client  # noqa: F401
 
 

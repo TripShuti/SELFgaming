@@ -8,6 +8,6 @@ RUN pip install --no-cache-dir .[web]
 
 EXPOSE 8420
 
-VOLUME ["/root/.config/psnself"]
+VOLUME ["/root/.config/selfgaming"]
 
-CMD ["python", "-m", "psnself.web"]
+CMD ["python", "-m", "selfgaming.web"]

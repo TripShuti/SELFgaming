@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}{{ game.name }} · SELFgaming{% endblock %}
+{% block content %}
+
+<a href="/" class="text-sm nav-link">&laquo; back to dashboard</a>
+
+<div class="term-card p-4 mt-4">
+  <div class="flex items-center gap-3">
+    {% if game.icon_url %}<img src="{{ game.icon_url }}" alt="" class="w-10 h-10">{% endif %}
+    <div>
+      <span class="term-card__title accent">{{ game.name }}</span>
+      <div class="text-xs mt-2 flex gap-4 flex-wrap" style="color: var(--fg-dim);">
+        <span style="color: var(--accent);">Steam</span>
+        <span>AppID: {{ game.appid }}</span>
+        {% if game.family_shared %}<span>Family library</span>{% endif %}
+        {% if game.achievement_total > 0 %}
+          {% set pct = (100 * game.achievement_unlocked / game.achievement_total)|int %}
+          <span>Achievements: {{ game.achievement_unlocked }}/{{ game.achievement_total }} ({{ pct }}%)</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="term-card p-4 mt-4">
+  <span class="term-card__title accent">Play Time</span>
+  <div class="mt-2 text-sm">
+    {% if game.total_seconds > 0 %}
+    <div class="flex gap-6 flex-wrap" style="color: var(--fg-dim);">
+      <span>Total: <b style="color: var(--fg);">{{ game.total_seconds|fmt_hms }}</b></span>
+      <span>Today: <b style="color: var(--fg);">{{ today_sec|fmt_hms if today_sec > 0 else '—' }}</b></span>
+      <span>Week: <b style="color: var(--fg);">{{ week_sec|fmt_hms if week_sec > 0 else '—' }}</b></span>
+      <span>Month: <b style="color: var(--fg);">{{ month_sec|fmt_hms if month_sec > 0 else '—' }}</b></span>
+    </div>
+    {% if rtime_last_played %}
+    <div class="mt-2 text-xs" style="color: var(--fg-dim);">Last played: {{ rtime_last_played|fmt_unix_date }}</div>
+    {% endif %}
+    {% else %}
+    <div style="color: var(--fg-dim);">No play time data</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="term-card p-4 mt-4">
+  <span class="term-card__title">Achievements</span>
+  <div class="mt-2 flex items-center gap-3 text-xs flex-wrap">
+    {% if game.achievement_total > 0 %}
+      {% set pct = (100 * game.achievement_unlocked / game.achievement_total)|int %}
+      <span style="color: var(--fg-dim);">{{ game.achievement_unlocked }}/{{ game.achievement_total }} unlocked ({{ pct }}%)</span>
+      <div style="width: 160px; height: 6px; background: var(--surface);">
+        <div style="width: {{ pct }}%; height: 100%; background: var(--accent);"></div>
+      </div>
+    {% endif %}
+    <button class="text-xs px-2 py-1 border"
+            style="border-color: var(--secondary); color: var(--fg-dim);"
+            hx-post="/steam/game/{{ game.appid }}/achievements"
+            hx-target="#steam-ach-msg" hx-swap="innerHTML">
+      Refresh achievements
+    </button>
+    <span id="steam-ach-msg" class="text-xs"></span>
+  </div>
+
+  {% if game.achievements_synced_at is none and game.achievement_total == 0 %}
+  <div class="mt-4 text-sm" style="color: var(--fg-dim);">Achievements have not been synced yet for this game.</div>
+  {% elif not achievements %}
+  <div class="mt-4 text-sm" style="color: var(--fg-dim);">This game has no achievements.</div>
+  {% else %}
+  <div class="overflow-x-auto mt-3">
+    <table class="term-table w-full text-sm">
+      <thead>
+        <tr>
+          <th class="py-1 pr-2"></th>
+          <th class="py-1 pr-2">Name</th>
+          <th class="py-1 pr-2 hidden sm:table-cell">Description</th>
+          <th class="py-1 pr-2 text-right">Global</th>
+          <th class="py-1 text-right">Unlocked</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in achievements %}
+        <tr>
+          <td class="py-1 pr-2">
+            {% set icon = a.icon_url if a.achieved else (a.icon_gray_url or a.icon_url) %}
+            {% if icon %}<img src="{{ icon }}" alt="" class="w-6 h-6">{% endif %}
+          </td>
+          <td class="py-1 pr-2" style="color: {{ 'var(--fg)' if a.achieved else 'var(--fg-dim)' }};">
+            {{ a.name }}{% if a.hidden and not a.achieved %} <span style="color: var(--fg-dim);">(hidden)</span>{% endif %}
+          </td>
+          <td class="py-1 pr-2 hidden sm:table-cell" style="color: var(--fg-dim);">
+            {% if a.hidden and not a.achieved %}Hidden achievement{% else %}{{ a.description }}{% endif %}
+          </td>
+          <td class="py-1 pr-2 text-right" style="color: var(--fg-dim);">
+            {% if a.global_percent is not none %}{{ "%.1f"|format(a.global_percent) }}%{% else %}—{% endif %}
+          </td>
+          <td class="py-1 text-right whitespace-nowrap" style="color: {{ 'var(--accent)' if a.achieved else 'var(--fg-dim)' }};">
+            {{ a.unlocked_label if a.achieved else '—' }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

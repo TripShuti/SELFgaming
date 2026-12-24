@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from psnself import db_friends
+from selfgaming import db_friends
 
 
 class TestFriendCrud:

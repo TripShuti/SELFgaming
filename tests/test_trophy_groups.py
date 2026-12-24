@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from psnself import db
-from psnself.models import Trophy
-from psnself.sync.extractor import _extract_group_data
-from psnself.sync.trophy_sync import _defined_trophy_total, _stored_trophy_count
+from selfgaming import db
+from selfgaming.models import Trophy
+from selfgaming.sync.extractor import _extract_group_data
+from selfgaming.sync.trophy_sync import _defined_trophy_total, _stored_trophy_count
 
 
 def _title(bronze: int, silver: int, gold: int, platinum: int):

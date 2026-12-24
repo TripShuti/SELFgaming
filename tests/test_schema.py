@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 
-SCHEMA_PATH = Path(__file__).parent.parent / "psnself" / "schema.sql"
+SCHEMA_PATH = Path(__file__).parent.parent / "selfgaming" / "schema.sql"
 
 
 class TestSchema:

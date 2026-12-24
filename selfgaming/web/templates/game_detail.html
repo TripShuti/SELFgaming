@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}{{ game.title_name }} · SELFgaming{% endblock %}
+{% block content %}
+
+<a href="/" class="text-sm nav-link">&laquo; back to dashboard</a>
+
+<div class="term-card p-4 mt-4">
+  <span class="term-card__title accent">{{ game.title_name }}</span>
+  <div class="mt-2 text-sm flex gap-6 flex-wrap" style="color: var(--fg-dim);">
+    <span>Platform: {{ game.platform }}</span>
+    <span>Progress: {{ game.progress }}%</span>
+    <span style="color: var(--plat);">P {{ game.earned_platinum }}</span>
+    <span style="color: var(--gold);">G {{ game.earned_gold }}</span>
+    <span style="color: var(--silver);">S {{ game.earned_silver }}</span>
+    <span style="color: var(--bronze);">B {{ game.earned_bronze }}</span>
+  </div>
+</div>
+
+{% set gs = game_stats %}
+{% set total_sec = gs.total_seconds if gs and gs.total_seconds > 0 else 0 %}
+{% set is_manual = gs and (gs.title_id is none or gs.title_id == '') and gs.total_seconds > 0 %}
+
+<div class="term-card p-4 mt-4">
+  <span class="term-card__title accent">Play Time</span>
+  <div class="mt-2 text-sm">
+    {% if total_sec > 0 %}
+      {% set th = total_sec // 3600 %}
+      {% set tm = (total_sec % 3600) // 60 %}
+      {% set toh = today_sec // 3600 %}
+      {% set tom = (today_sec % 3600) // 60 %}
+      {% set woh = week_sec // 3600 %}
+      {% set wom = (week_sec % 3600) // 60 %}
+      {% set moh = month_sec // 3600 %}
+      {% set mom = (month_sec % 3600) // 60 %}
+      <div class="flex gap-6 flex-wrap" style="color: var(--fg-dim);">
+        <span>
+          Total: <b style="color: var(--fg);">{{ th }}h {{ "%02d" % tm }}m</b>
+          {% if is_manual %}<span style="color: var(--accent);">(manual)</span>{% endif %}
+        </span>
+        <span>Today: <b style="color: var(--fg);">
+          {% if today_sec > 0 %}{{ toh }}h {{ "%02d" % tom }}m{% else %}—{% endif %}
+        </b></span>
+        <span>Week: <b style="color: var(--fg);">
+          {% if week_sec > 0 %}{{ woh }}h {{ "%02d" % wom }}m{% else %}—{% endif %}
+        </b></span>
+        <span>Month: <b style="color: var(--fg);">
+          {% if month_sec > 0 %}{{ moh }}h {{ "%02d" % mom }}m{% else %}—{% endif %}
+        </b></span>
+      </div>
+    {% else %}
+      <div style="color: var(--fg-dim);">No play time data</div>
+      <div class="mt-3 flex gap-2 items-center">
+        <span id="time-msg" class="text-xs" style="color: var(--fg-dim);"></span>
+        <input
+          id="time-input"
+          name="hours"
+          type="text"
+          placeholder="Set play time (e.g. 25.5 or 2h 30m)"
+          class="text-xs px-2 py-1 bg-transparent border outline-none flex-1 max-w-xs"
+          style="border-color: var(--secondary); color: var(--fg);">
+        <button
+          class="text-xs px-2 py-0.5 border whitespace-nowrap"
+          style="border-color: var(--accent); color: var(--accent);"
+          hx-post="/game/{{ game.np_communication_id }}/time"
+          hx-include="#time-input"
+          hx-target="#time-msg"
+          hx-swap="innerHTML">
+          Set
+        </button>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-[3fr_2fr] gap-8 mt-4">
+
+  <div class="term-card p-4">
+    <span class="term-card__title">Trophies</span>
+  <div class="overflow-x-auto">
+    <table class="term-table w-full text-sm mt-2">
+      <thead>
+        <tr>
+          <th class="py-1">Name</th>
+          <th class="py-1 hidden sm:table-cell">Group</th>
+          <th class="py-1 hidden sm:table-cell">Type</th>
+          <th class="py-1 hidden sm:table-cell">Rarity</th>
+          <th class="py-1 text-right">Earned</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in trophies %}
+        <tr>
+          <td class="py-1 pr-3">{{ t.trophy_name }}</td>
+          <td class="py-1 hidden sm:table-cell" style="color: var(--fg-dim);">{{ t.trophy_group_name or t.trophy_group_id }}</td>
+          <td class="py-1 hidden sm:table-cell" style="color: var(--{{ t.trophy_type }});">{{ t.trophy_type|capitalize }}</td>
+          <td class="py-1 hidden sm:table-cell" style="color: var(--fg-dim);">{{ rarity_labels.get(t.trophy_rarity, t.trophy_rarity or '–') }}</td>
+          <td class="py-1 text-right whitespace-nowrap" style="color: var(--fg-dim);">
+            {{ t.earned_date_time[:10] if t.earned_date_time else '—' }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="term-card p-4 mt-4">
+    <span class="term-card__title">Friends comparison</span>
+    <div class="overflow-x-auto">
+    <table class="term-table w-full text-sm mt-2">
+      <thead>
+        <tr>
+          <th class="py-1">Friend</th>
+          <th class="py-1 text-right">Progress</th>
+          <th class="py-1 text-right hidden sm:table-cell" style="color: var(--plat); text-align: right !important;">P</th>
+          <th class="py-1 text-right hidden sm:table-cell" style="color: var(--gold); text-align: right !important;">G</th>
+          <th class="py-1 text-right hidden sm:table-cell" style="color: var(--silver); text-align: right !important;">S</th>
+          <th class="py-1 text-right hidden sm:table-cell" style="color: var(--bronze); text-align: right !important;">B</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in friend_comparison %}
+        <tr>
+          <td class="py-1">{{ f.online_id }}</td>
+          <td class="py-1 text-right">{{ f.progress }}%</td>
+          <td class="py-1 text-right hidden sm:table-cell" style="color: var(--plat);">{{ f.earned_platinum|default(0, true) }}</td>
+          <td class="py-1 text-right hidden sm:table-cell" style="color: var(--gold);">{{ f.earned_gold|default(0, true) }}</td>
+          <td class="py-1 text-right hidden sm:table-cell" style="color: var(--silver);">{{ f.earned_silver|default(0, true) }}</td>
+          <td class="py-1 text-right hidden sm:table-cell" style="color: var(--bronze);">{{ f.earned_bronze|default(0, true) }}</td>
+        </tr>
+        {% endfor %}
+        {% if not friend_comparison %}
+        <tr><td colspan="6" class="py-4 text-center" style="color: var(--fg-dim);">
+          No friend data for this game yet.
+        </td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

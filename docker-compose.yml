@@ -1,13 +1,14 @@
 services:
-  psnself:
-    container_name: psnself
+  selfgaming:
+    container_name: selfgaming
     build: .
     ports:
       - "8420:8420"
     volumes:
-      - ~/.config/psnself:/root/.config/psnself
+      - ~/.config/selfgaming:/root/.config/selfgaming
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro
     environment:
+      SELFGAMING_API_KEY: ${SELFGAMING_API_KEY:-}
       PSNSELF_API_KEY: ${PSNSELF_API_KEY:-}
     restart: unless-stopped

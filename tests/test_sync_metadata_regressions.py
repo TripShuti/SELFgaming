@@ -1,9 +1,9 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace as NS
 import pytest
-from psnself import db, db_gamestats
-from psnself.sync.trophy_sync import _find_ts_stats, _update_ts_stats
-from psnself.sync.extractor import _normalize_name
+from selfgaming import db, db_gamestats
+from selfgaming.sync.trophy_sync import _find_ts_stats, _update_ts_stats
+from selfgaming.sync.extractor import _normalize_name
 
 FIRST = datetime(2024,8,8,17,18,47,tzinfo=timezone.utc)
 LAST = datetime(2024,8,13,9,23,50,tzinfo=timezone.utc)
@@ -65,7 +65,7 @@ def test_new_zero_duration_record_still_gets_dates(conn):
     got=db_gamestats.get_game_stats(conn,'NP1');assert got['total_seconds']==0 and got['first_played']==FIRST.isoformat()
 
 from unittest.mock import Mock
-from psnself.sync.trophy_sync import _resolve_unmatched_stats
+from selfgaming.sync.trophy_sync import _resolve_unmatched_stats
 
 def resolver(conn, records, replies, titles=None):
     client=Mock()

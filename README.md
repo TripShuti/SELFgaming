@@ -1,30 +1,44 @@
-# psnSELF
-<img width="1124" height="1144" alt="image" src="https://github.com/user-attachments/assets/3948c144-7c04-4611-9c47-9342c46be000" />
+# SELFgaming
 
+Self-hosted dashboard for PlayStation Network trophies and Steam achievements,
+with combined play-time statistics per day.
 
-Self-hosted web dashboard for your PlayStation Network trophies.
-
-A web-only fork of [psnTUI](https://github.com/TripShuti/psnTUI) — sync your trophy data and browse it from any browser.
+A web-only fork of [psnTUI](https://github.com/TripShuti/psnTUI), extended with
+Steam library/achievement tracking.
 
 ## Features
 
-- **Dashboard** — recent trophies, weekly activity heatmap, month-over-month comparison, play time overview, rarity distribution
-- **Game list** — sortable table with trophy progress and play time; search and filter by name
-- **Game detail** — full trophy list with friend comparison, play time breakdown (today/week/month)
-- **Friends leaderboard** — compare progress with friends
-- **Auto sync** — daily trophy sync with recovery after downtime
+- **Dashboard** — recent trophies and Steam achievements, weekly activity
+  heatmap, play-time overview, rarity cards, and a unified PSN + Steam games list
+  with PSN/Steam source filters
+- **Games** — sortable/searchable list of PSN games and Steam games with their
+  own progress views
+- **Game detail** — PSN trophy list with friend comparison; separate Steam
+  achievement list (name, description, global %, unlock date, hidden state)
+  with today/week/month play time
+- **Unified play-time calendar** — daily totals, month totals, day details and
+  range selection include both PSN and Steam
+- **Friends leaderboard** — compare PSN trophy progress with friends
+- **Auto sync** — daily PSN sync with recovery after downtime; configurable
+  automatic Steam play-time sync (default every 60 minutes)
   > **Note:** Friend sync is manual-only, by design, for your safety
-- **Manual play time** — set play time for games without PSN tracking
+- **Manual play time** — set play time for PSN games without PSN tracking
+
+Steam has no bronze/silver/gold/platinum trophy tiers, so its achievements are
+stored and displayed separately from PSN trophies. Games present on both
+platforms remain separate source entries, and their play time is summed in the
+calendar and totals.
 
 ## Quick Start (Docker)
 
 ```bash
-git clone https://github.com/TripShuti/psnself
-cd psnself
+git clone https://github.com/TripShuti/selfgaming
+cd selfgaming
 docker compose up -d
 ```
 
-Open [http://localhost:8420/auth](http://localhost:8420/auth), enter your NPSSO cookie, and you're done.
+Open [http://localhost:8420/auth](http://localhost:8420/auth), enter your NPSSO
+cookie and, optionally, Steam Web API credentials.
 
 ### Getting your NPSSO
 
@@ -32,33 +46,51 @@ Open [http://localhost:8420/auth](http://localhost:8420/auth), enter your NPSSO 
 2. Visit `ca.account.sony.com/api/v1/ssocookie`
 3. Copy the 64-character NPSSO value from the JSON response
 
+### Connecting Steam
+
+1. Create a free Steam Web API key at
+   [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey).
+2. Make sure your Steam profile **Game details** privacy is public.
+3. On `/auth`, enter the API key and your SteamID64 (or a full profile URL,
+   including custom `/id/<name>` URLs).
+4. Optionally change the automatic Steam sync interval (15–1440 minutes). The
+   default is 60 minutes.
+
+The first Steam sync records a baseline total for every game without writing
+the whole historical total into today's calendar. Subsequent syncs record only
+the play-time delta, attributed to the local date of `rtime_last_played`.
+
 ## Manual Setup
 
 ```bash
 pip install ".[web]"
-python -m psnself.web
+python -m selfgaming.web
 ```
 
 ## CLI Sync (headless / cron)
 
 ```bash
 pip install .
-psnself --sync          # sync trophies
-psnself --sync-friends   # sync friends leaderboard
-psnself --sync-all       # both
+selfgaming --sync          # sync PSN trophies
+selfgaming --sync-friends   # sync PSN friends leaderboard
+selfgaming --sync-all       # both
 ```
+
 ## Configuration
 
-All data is stored in `~/.config/psnself/`:
-- `config.json` — NPSSO + online ID
-- `schedule.json` — next automatic sync, retry state, and attempt history
-- `trophies.db` — your trophy data
+All data is stored in `~/.config/selfgaming/`:
+- `config.json` — NPSSO, Steam API key/SteamID, Telegram settings
+- `schedule.json` — automatic sync state and retry history
+- `trophies.db` — PSN + Steam data in SQLite
 
-> **Note:** The container mounts your host's `/etc/localtime` so the daily
-> auto-sync (23:00–00:00 window) runs at the correct local time. If you're
-> on a platform where this mount doesn't work (e.g. some Docker Desktop
-> setups), set `TZ=Your/Timezone` under `environment:` in
-> `docker-compose.yml` instead — see the [list of tz database names](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones).
+If `~/.config/selfgaming/` does not exist but the legacy
+`~/.config/psnself/` directory does, SELFgaming reuses the legacy directory
+automatically, so an existing server volume keeps working.
+
+> **Note:** The container mounts your host's `/etc/localtime` so automatic
+> syncs run in the correct local timezone. If that mount does not work on your
+> platform (e.g. some Docker Desktop setups), set `TZ=Your/Timezone` under
+> `environment:` in `docker-compose.yml`.
 
 ## Credits
 
@@ -66,52 +98,57 @@ Built on top of [psnTUI](https://github.com/TripShuti/psnTUI) by TripShuti.
 
 ## Read-only integration API
 
-Set `PSNSELF_API_KEY` in your Docker/Dockhand environment and redeploy. The API is
-unavailable (HTTP 503) until a key is configured. It accepts
+Set `SELFGAMING_API_KEY` in your Docker/Dockhand environment and redeploy. The
+legacy name `PSNSELF_API_KEY` is also accepted. The API accepts
 `Authorization: Bearer <key>` independently of the Sony NPSSO cookie.
 
-- `GET /api/v1/games?q=...&limit=20&offset=0` — case-insensitive library search;
-  returns `{ "games": [...], "total": ..., "limit": ..., "offset": ... }`.
-- `GET /api/v1/games/{id}` — one game by stable `np_communication_id`.
-- `GET /api/v1/status` — latest local synchronization status (no credentials).
+PSN endpoints:
+- `GET /api/v1/games?q=...&limit=20&offset=0` — case-insensitive PSN library
+  search; returns `{ "games": [...], "total": ..., "limit": ..., "offset": ... }`.
+- `GET /api/v1/games/{id}` — one PSN game by `np_communication_id`.
+- `GET /api/v1/status` — latest local PSN synchronization status.
 
-Game records expose `id`, `title_id`, `name`, `cover_url`, `platform`, `progress`,
-`playtime_seconds`, `play_count`, `first_played`, `last_played`, `updated_at`, and
-`earned_bronze/silver/gold/platinum`. Missing playtime is `null`, not zero. The
-API reads the local database; searches never trigger requests to Sony and do not
-change the existing sync schedule. Only already-synced games are searchable.
-No NPSSO, passwords, friends or private configuration are returned.
+Steam endpoints:
+- `GET /api/v1/steam/games?q=...&limit=20&offset=0` — Steam library search.
+- `GET /api/v1/steam/games/{appid}` — Steam game detail including achievements.
+- `GET /api/v1/steam/status` — latest Steam sync status and counts.
+
+Game records expose core fields such as `name`, `cover_url`,
+`playtime_seconds`, `last_played`, and `updated_at`; PSN games additionally
+expose trophy progress/counts and Steam games expose `achievement_total` and
+`achievement_unlocked`. Missing PSN playtime is `null`, not zero.
 
 For SELFbase's generic external data-source connection, use search path
 `/api/v1/games?limit=20`, query parameter `q`, result-array path `games`, detail
 path `/api/v1/games/{id}`, ID field `id`, label field `name`, and an empty detail
 result path. Map `playtime_seconds` to a Duration column with seconds → minutes,
-`progress` to Number, and `last_played` to Date with ISO-date conversion. The
-SELFbase server needs a network route to psnself and its own database-owner
-service token for background refresh. The API key belongs in the connection's
-private credential field, not in the base URL.
+`progress` to Number, and `last_played` to Date with ISO-date conversion. Steam
+can be added as a second connection using `/api/v1/steam/games`, result-array
+`games`, and detail `/api/v1/steam/games/{appid}`. The API key belongs in the
+connection's private credential field, not in the base URL.
 
 ### Telegram alerts
 
 On `/auth`, enter a Telegram bot token (create one with `@BotFather`) and your
 numeric chat ID. Open the bot in Telegram and press **Start** first. You can get
-your chat ID from `@userinfobot`. Optionally enter the URL of your psnSELF `/auth`
-page to include it in alerts. Use **Test message**, then **Save** with notifications
-enabled. Leaving the token field blank keeps the saved token.
+your chat ID from `@userinfobot`. Optionally enter the URL of your SELFgaming
+`/auth` page to include it in alerts. Use **Test message**, then **Save** with
+notifications enabled. Leaving the token field blank keeps the saved token.
 
-Enable daily auto sync to detect invalid NPSSO credentials without visiting the
-site. Authentication failures trigger one alert per incident and a site banner;
+Authentication failures trigger one alert per incident and a site banner;
 network failures do not mark NPSSO as invalid. Failed Telegram deliveries retry
 at five-minute intervals while the application is running. A successful sync
-clears the incident. Credentials stay in the private config file; NPSSO is never
-included in Telegram messages.
+clears the incident. Credentials stay in the private config file; NPSSO and
+Steam API keys are never included in Telegram messages or the public API.
 
 ### Recovery after downtime
 
-Daily trophy sync runs at a random minute between 23:00 and midnight in the
+Daily PSN trophy sync runs at a random minute between 23:00 and midnight in the
 server's local timezone. The next run is persisted in `schedule.json`.
 After downtime, an overdue run starts about a minute after startup; multiple
 missed days require only one sync. A successful manual sync also satisfies an
 overdue run. Network failures retry after 5, 15, then 30 minutes (every 30
 minutes thereafter). Invalid NPSSO pauses retries until the token is replaced.
-Schedule writes are atomic, and attempts are tracked separately from success.
+Steam play-time sync follows its configured interval and retries after 5 minutes
+on failure. Schedule writes are atomic, and attempts are tracked separately
+from success.

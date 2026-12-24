@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from psnawp_api.models.trophies import PlatformType
 
-from psnself.sync.extractor import (
+from selfgaming.sync.extractor import (
     _ensure_utc,
     _get_platform,
     _parse_date_utc,

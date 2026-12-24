@@ -1,0 +1,580 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · SELFgaming{% endblock %}
+{% block content %}
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+
+  <!-- GAMES (own column, no row-span — that was causing the empty-gap bug) -->
+  <div class="flex flex-col gap-8">
+
+    <div class="term-card p-4">
+      <span class="term-card__title">Games ({{ games|length }} PSN · {{ steam_games|length }} Steam)</span>
+
+      <div class="flex flex-wrap gap-2 items-center mt-3 mb-1">
+        <button
+          class="text-xs px-2 py-0.5 border whitespace-nowrap"
+          style="border-color: var(--secondary); color: var(--fg-dim);"
+          hx-post="/sync"
+          hx-target="#sync-msg"
+          hx-swap="innerHTML">
+          Sync PSN
+        </button>
+        {% if steam_configured %}
+        <button
+          class="text-xs px-2 py-0.5 border whitespace-nowrap"
+          style="border-color: var(--secondary); color: var(--fg-dim);"
+          hx-post="/steam/sync"
+          hx-target="#steam-sync-msg"
+          hx-swap="innerHTML">
+          Sync Steam
+        </button>
+        {% endif %}
+        <button id="src-all" class="text-xs px-2 py-0.5 border whitespace-nowrap" onclick="filterSource('all')"
+                style="border-color: var(--accent); color: var(--accent);">All</button>
+        <button id="src-psn" class="text-xs px-2 py-0.5 border whitespace-nowrap" onclick="filterSource('psn')"
+                style="border-color: var(--secondary); color: var(--fg-dim);">PSN</button>
+        <button id="src-steam" class="text-xs px-2 py-0.5 border whitespace-nowrap" onclick="filterSource('steam')"
+                style="border-color: var(--secondary); color: var(--fg-dim);">Steam</button>
+        {% if has_no_time_games %}
+        <button class="text-xs px-2 py-0.5 border whitespace-nowrap" id="filter-no-time"
+                style="border-color: var(--secondary); color: var(--fg-dim);"
+                onclick="toggleNoTimeFilter()">
+          ⚠ No time
+        </button>
+        <span id="filter-active" class="hidden" style="color: var(--accent);">(filtered)</span>
+        {% endif %}
+        <span id="sync-msg" class="text-xs" style="color: var(--fg-dim);"></span>
+        <span id="steam-sync-msg" class="text-xs" style="color: var(--fg-dim);"></span>
+        <input
+          id="game-search"
+          type="text"
+          placeholder="Search games…"
+          class="ml-auto text-xs px-2 py-1 bg-transparent border outline-none"
+          style="border-color: var(--secondary); color: var(--fg);"
+          oninput="filterGames(this.value)">
+      </div>
+
+      <div class="max-h-[640px] overflow-auto">
+          <table class="term-table w-full text-sm">
+            <thead>
+              <tr>
+                <th class="py-1 px-2 sortable" data-sort="name" onclick="sortGames('name')"
+                    style="cursor: pointer;">Name</th>
+                <th class="py-1 px-2 text-center sortable hidden sm:table-cell" data-sort="source" onclick="sortGames('source')"
+                    style="cursor: pointer;">Source</th>
+                <th class="py-1 px-2 text-center sortable hidden sm:table-cell" data-sort="platform" onclick="sortGames('platform')"
+                    style="cursor: pointer;">Platform</th>
+                <th class="py-1 px-2 text-right sortable" data-sort="progress" onclick="sortGames('progress')"
+                    style="cursor: pointer;">Progress</th>
+                <th class="py-1 px-2 text-right sortable" data-sort="playtime" onclick="sortGames('playtime')"
+                    style="cursor: pointer;">Played</th>
+                <th class="py-1 px-2 text-right sortable" data-sort="updated" onclick="sortGames('updated')"
+                    style="cursor: pointer;">Updated</th>
+              </tr>
+            </thead>
+            <tbody id="games-tbody">
+              {% for g in games %}
+              <tr class="game-row"
+                  data-name="{{ g.title_name|lower }}"
+                  data-source="psn"
+                  data-platform="{{ g.platform or '' }}"
+                  data-progress="{{ g.progress or 0 }}"
+                  data-updated="{{ g.last_updated_datetime or '0000' }}"
+                  data-play-seconds="{{ g.play_seconds }}">
+              <td class="py-1 px-2">
+                <a href="/game/{{ g.np_communication_id }}" class="hover:underline" style="color: var(--fg);">
+                  {{ g.title_name }}
+                </a>
+              </td>
+              <td class="py-1 px-2 text-center hidden sm:table-cell" style="color: var(--primary);">PSN</td>
+              <td class="py-1 px-2 text-center hidden sm:table-cell" style="color: var(--fg-dim);">{{ g.platform }}</td>
+              <td class="py-1 px-2 text-right">{{ g.progress }}%</td>
+              <td class="py-1 px-2 text-right" style="color: var(--fg-dim);">
+                {% if g.play_seconds > 0 %}
+                  {{ g.play_seconds|fmt_hms }}
+                {% else %}
+                  <span style="color: var(--err);">—</span>
+                {% endif %}
+              </td>
+              <td class="py-1 px-2 text-right" style="color: var(--fg-dim);">
+                {{ g.last_updated_datetime|fmt_date if g.last_updated_datetime else '–' }}
+              </td>
+            </tr>
+            {% endfor %}
+            {% for s in steam_games %}
+              {% set pct = ((100 * s.achievement_unlocked / s.achievement_total)|int) if s.achievement_total else 0 %}
+              <tr class="game-row"
+                  data-name="{{ s.name|lower }}"
+                  data-source="steam"
+                  data-platform="Steam"
+                  data-progress="{{ pct }}"
+                  data-updated="{{ s.updated_at or '0000' }}"
+                  data-play-seconds="{{ s.total_seconds }}">
+              <td class="py-1 px-2">
+                <a href="/steam/game/{{ s.appid }}" class="hover:underline flex items-center gap-2" style="color: var(--fg);">
+                  {% if s.icon_url %}<img src="{{ s.icon_url }}" alt="" class="w-4 h-4 shrink-0">{% endif %}
+                  <span>{{ s.name }}</span>
+                </a>
+              </td>
+              <td class="py-1 px-2 text-center hidden sm:table-cell" style="color: var(--accent);">Steam</td>
+              <td class="py-1 px-2 text-center hidden sm:table-cell" style="color: var(--fg-dim);">PC</td>
+              <td class="py-1 px-2 text-right">
+                {% if s.achievement_total > 0 %}
+                  {{ s.achievement_unlocked }}/{{ s.achievement_total }} ({{ pct }}%)
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td class="py-1 px-2 text-right" style="color: var(--fg-dim);">
+                {% if s.total_seconds > 0 %}
+                  {{ s.total_seconds|fmt_hms }}
+                {% else %}
+                  <span style="color: var(--err);">—</span>
+                {% endif %}
+              </td>
+              <td class="py-1 px-2 text-right" style="color: var(--fg-dim);">
+                {{ s.updated_at|fmt_date if s.updated_at else '–' }}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Rarest Trophies — compact, under Games -->
+    <div class="term-card p-4">
+      <span class="term-card__title accent">Rarest Trophies</span>
+      <div class="overflow-x-auto mt-1">
+        <table class="term-table w-full text-sm">
+          <thead>
+            <tr>
+              <th class="py-1 pr-3 hidden sm:table-cell">Game</th>
+              <th class="py-1 pr-3">Trophy</th>
+              <th class="py-1 pr-3 text-right">Rate</th>
+              <th class="py-1 text-right hidden sm:table-cell">Rarity</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in rarest %}
+            <tr>
+              <td class="py-1 pr-3 hidden sm:table-cell" style="color: var(--fg-dim); max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ t.title_name }}</td>
+              <td class="py-1 pr-3">{{ t.trophy_name }}</td>
+              <td class="py-1 pr-3 text-right" style="color: var(--fg-dim);">{{ t.trophy_earn_rate }}%</td>
+              <td class="py-1 text-right hidden sm:table-cell" style="color: var(--{{ rarity_colors.get(t.trophy_rarity, 'fg-dim') }});">{{ rarity_labels.get(t.trophy_rarity, t.trophy_rarity or '–') }}</td>
+            </tr>
+            {% endfor %}
+            {% if not rarest %}
+            <tr><td colspan="4" class="py-4 text-center" style="color: var(--fg-dim);">No trophy data yet.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if steam_rarest %}
+    <div class="term-card p-4">
+      <span class="term-card__title accent">Rarest Steam Achievements</span>
+      <div class="overflow-x-auto mt-1">
+        <table class="term-table w-full text-sm">
+          <thead>
+            <tr>
+              <th class="py-1 pr-3 hidden sm:table-cell">Game</th>
+              <th class="py-1 pr-3">Achievement</th>
+              <th class="py-1 text-right">Global</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in steam_rarest %}
+            <tr>
+              <td class="py-1 pr-3 hidden sm:table-cell" style="color: var(--fg-dim); max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ a.title_name }}</td>
+              <td class="py-1 pr-3">{{ a.name }}</td>
+              <td class="py-1 text-right" style="color: var(--fg-dim);">{{ "%.1f"|format(a.global_percent) }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div class="flex flex-col gap-8">
+
+    <!-- Player + Play Time side by side -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-8">
+      <div class="term-card p-4" style="position: relative;">
+        <span class="term-card__title accent">Player</span>
+        {% if self_stats %}
+        <div class="text-right" style="position: absolute; top: 0.5rem; right: 0.75rem; color: var(--accent); font-weight: 700; font-size: 0.8rem;">{{ self_stats.online_id }}</div>
+        {% endif %}
+        <div class="mt-3 text-xs sm:text-sm leading-relaxed space-y-1.5" style="color: var(--fg-dim);">
+          {% if self_stats %}
+          <div>Level <span style="color: var(--fg);">{{ self_stats.trophy_level }}</span></div>
+          <div>Total <span style="color: var(--fg);">{{ self_stats.total }}</span> trophies</div>
+          <div class="mt-1 flex flex-wrap gap-x-4">
+            <span style="color: var(--plat);">P{{ self_stats.platinum }}</span>
+            <span style="color: var(--gold);">G{{ self_stats.gold }}</span>
+            <span style="color: var(--silver);">S{{ self_stats.silver }}</span>
+            <span style="color: var(--bronze);">B{{ self_stats.bronze }}</span>
+          </div>
+          {% else %}
+          <div style="color: var(--fg-dim);">Not synced yet</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="term-card p-4">
+        <span class="term-card__title accent">Play Time</span>
+        <div class="mt-2 text-sm space-y-1">
+          <div>Total: <b>{{ playtime.total }}</b></div>
+          <div>Today: <b>{{ playtime.today }}</b> &nbsp; Week: <b>{{ playtime.week }}</b> &nbsp; Month: <b>{{ playtime.month }}</b></div>
+          <button
+            class="mt-2 text-xs px-2 py-1 border"
+            style="border-color: var(--secondary); color: var(--fg-dim);"
+            hx-get="/partials/calendar/{{ today_year }}/{{ today_month }}"
+            hx-target="#calendar-modal-content"
+            hx-swap="innerHTML"
+            onclick="document.getElementById('calendar-modal').classList.remove('hidden')">
+            View calendar →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    {% if steam_configured or steam_games %}
+    <div class="term-card p-4">
+      <span class="term-card__title accent">Steam</span>
+      <div class="mt-3 text-xs sm:text-sm space-y-1.5" style="color: var(--fg-dim);">
+        {% if steam_persona_name %}
+        <div>Player <span style="color: var(--fg);">{{ steam_persona_name }}</span></div>
+        {% elif steam_id %}
+        <div>SteamID <span style="color: var(--fg);">{{ steam_id }}</span></div>
+        {% else %}
+        <div><a href="/auth" class="underline" style="color: var(--accent);">Configure Steam on /auth</a></div>
+        {% endif %}
+        {% if steam_games %}
+        <div>Games <span style="color: var(--fg);">{{ steam_counts.games }}</span></div>
+        <div>Achievements <span style="color: var(--fg);">{{ steam_counts.unlocked }}/{{ steam_counts.total }}</span></div>
+        <div>Total play time <span style="color: var(--fg);">{{ steam_counts.seconds|fmt_hms }}</span></div>
+        {% endif %}
+        {% if steam_last_sync %}
+        <div class="text-xs">Last sync: {{ steam_last_sync.finished_at or steam_last_sync.started_at }} ({{ steam_last_sync.status }})</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="term-card p-4">
+      <span class="term-card__title">Weekly Activity</span>
+      <div class="overflow-x-auto mt-3">
+        <table class="text-xs" style="border-collapse: separate; border-spacing: 3px;">
+          <thead>
+            <tr>
+              <th></th>
+              {% for w in heatmap.week_labels %}
+              <th class="font-normal text-center px-1" style="color: var(--fg-dim);">{{ w }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for day_name, cells in heatmap.rows %}
+            <tr>
+              <td class="pr-2" style="color: var(--fg-dim);">{{ day_name }}</td>
+              {% for cell in cells %}
+                {% if cell.count is none %}
+                  <td class="text-center" style="color: var(--fg-dim);">·</td>
+                {% elif cell.count == 0 %}
+                  <td class="text-center" style="color: var(--fg-dim);" title="{{ cell.date }}: no trophies">·</td>
+                {% else %}
+                  <td class="text-center cursor-pointer"
+                      hx-get="/partials/day/{{ cell.date }}"
+                      hx-target="#day-detail"
+                      hx-swap="innerHTML"
+                      title="{{ cell.date }}: {{ cell.count }} trophies">
+                    <span style="color: {{ cell.color }};">■</span>
+                  </td>
+                {% endif %}
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div id="day-detail" class="mt-3 text-sm" style="color: var(--fg-dim);">
+        Click any day to see trophy details.
+      </div>
+    </div>
+
+    <div class="term-card p-4">
+      <span class="term-card__title accent">Recent Trophies</span>
+      <div class="overflow-x-auto">
+        <table class="term-table w-full text-sm mt-2">
+          <thead>
+            <tr>
+              <th class="py-1 px-2">Game</th>
+              <th class="py-1 px-2">Trophy</th>
+              <th class="py-1 px-2 hidden sm:table-cell">Type</th>
+              <th class="py-1 px-2 hidden sm:table-cell">Rarity</th>
+              <th class="py-1 px-2 text-right">Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in recent %}
+            <tr>
+              <td class="py-1 px-2" style="color: var(--fg-dim);">{{ t.title_name }}</td>
+              <td class="py-1 px-2">{{ t.trophy_name }}</td>
+              <td class="py-1 px-2 hidden sm:table-cell" style="color: var(--{{ t.trophy_type }});">{{ t.trophy_type|capitalize }}</td>
+              <td class="py-1 px-2 hidden sm:table-cell" style="color: var(--fg-dim);">{{ rarity_labels.get(t.trophy_rarity, t.trophy_rarity or '–') }}</td>
+              <td class="py-1 px-2 text-right" style="color: var(--fg-dim);">
+                {{ t.earned_date_time|fmt_date if t.earned_date_time else '–' }}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if steam_recent %}
+    <div class="term-card p-4">
+      <span class="term-card__title accent">Recent Steam Achievements</span>
+      <div class="overflow-x-auto">
+        <table class="term-table w-full text-sm mt-2">
+          <thead>
+            <tr>
+              <th class="py-1 px-2">Game</th>
+              <th class="py-1 px-2">Achievement</th>
+              <th class="py-1 px-2 text-right">Global</th>
+              <th class="py-1 px-2 text-right">Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in steam_recent %}
+            <tr>
+              <td class="py-1 px-2" style="color: var(--fg-dim);">{{ a.title_name }}</td>
+              <td class="py-1 px-2">{{ a.name }}</td>
+              <td class="py-1 px-2 text-right" style="color: var(--fg-dim);">
+                {% if a.global_percent is not none %}{{ "%.1f"|format(a.global_percent) }}%{% else %}—{% endif %}
+              </td>
+              <td class="py-1 px-2 text-right" style="color: var(--fg-dim);">{{ a.unlock_time|fmt_unix_date }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<style>
+.cal-cell.selected { border-color: var(--accent) !important; background: rgba(0,200,160,0.15) !important; }
+</style>
+
+<!-- CALENDAR MODAL -->
+<div id="calendar-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4"
+     style="background: rgba(0,0,0,0.7);"
+     onclick="if(event.target===this) this.classList.add('hidden')">
+  <div class="term-card p-5 max-w-lg w-full" style="background: var(--bg);">
+    <span class="term-card__title accent">Play Time Calendar</span>
+    <div id="calendar-modal-content" class="mt-2"></div>
+    <button class="mt-4 text-xs px-2 py-1 border" style="border-color: var(--secondary); color: var(--fg-dim);"
+            onclick="document.getElementById('calendar-modal').classList.add('hidden')">
+      Close [Esc]
+    </button>
+  </div>
+</div>
+<script>
+let _noTimeFilter = false;
+let _sortBy = 'updated';
+let _sortAsc = true;
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') document.getElementById('calendar-modal').classList.add('hidden');
+});
+
+let _sourceFilter = 'all';
+
+function _applyFilters() {
+  const q = (document.getElementById('game-search')?.value || '').trim().toLowerCase();
+  document.querySelectorAll('#games-tbody .game-row').forEach(row => {
+    let show = row.dataset.name.includes(q);
+    if (_sourceFilter !== 'all' && row.dataset.source !== _sourceFilter) show = false;
+    if (_noTimeFilter && parseInt(row.dataset.playSeconds || '0') === 0) show = false;
+    row.style.display = show ? '' : 'none';
+  });
+}
+
+function filterGames(q) {
+  _applyFilters();
+}
+
+function filterSource(src) {
+  _sourceFilter = src;
+  ['all', 'psn', 'steam'].forEach(name => {
+    const btn = document.getElementById('src-' + name);
+    if (!btn) return;
+    const active = name === src;
+    btn.style.borderColor = active ? 'var(--accent)' : 'var(--secondary)';
+    btn.style.color = active ? 'var(--accent)' : 'var(--fg-dim)';
+  });
+  _applyFilters();
+}
+
+function toggleNoTimeFilter() {
+  _noTimeFilter = !_noTimeFilter;
+  const btn = document.getElementById('filter-no-time');
+  const label = document.getElementById('filter-active');
+  if (_noTimeFilter) {
+    btn.style.borderColor = 'var(--accent)';
+    btn.style.color = 'var(--accent)';
+    label.classList.remove('hidden');
+  } else {
+    btn.style.borderColor = 'var(--secondary)';
+    btn.style.color = 'var(--fg-dim)';
+    label.classList.add('hidden');
+  }
+  _applyFilters();
+}
+
+function _numVal(v) {
+  const n = parseFloat(v);
+  return isNaN(n) ? 0 : n;
+}
+
+function sortGames(by) {
+  const tbody = document.getElementById('games-tbody');
+  const rows = Array.from(tbody.querySelectorAll('.game-row'));
+  const asc = (by === _sortBy) ? !_sortAsc : (by === 'name');
+  _sortBy = by;
+  _sortAsc = asc;
+  document.querySelectorAll('th.sortable').forEach(th => {
+    th.style.color = '';
+    th.textContent = th.textContent.replace(/ [▲▼]$/, '');
+  });
+  const header = document.querySelector(`th.sortable[data-sort="${by}"]`);
+  if (header) {
+    header.style.color = 'var(--accent)';
+    header.textContent += asc ? ' ▲' : ' ▼';
+  }
+  rows.sort((a, b) => {
+    let va, vb;
+    if (by === 'name') {
+      va = a.dataset.name;
+      vb = b.dataset.name;
+      return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+    }
+    if (by === 'source') {
+      va = a.dataset.source;
+      vb = b.dataset.source;
+      return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+    }
+    if (by === 'platform') {
+      va = a.dataset.platform;
+      vb = b.dataset.platform;
+      return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+    }
+    if (by === 'progress') {
+      va = _numVal(a.dataset.progress);
+      vb = _numVal(b.dataset.progress);
+    } else if (by === 'playtime') {
+      va = _numVal(a.dataset.playSeconds);
+      vb = _numVal(b.dataset.playSeconds);
+    } else {
+      va = a.dataset.updated;
+      vb = b.dataset.updated;
+    }
+    return asc ? (va > vb ? 1 : va < vb ? -1 : 0) : (vb > va ? 1 : vb < va ? -1 : 0);
+  });
+  rows.forEach(r => tbody.appendChild(r));
+}
+
+sortGames('updated');
+
+/* ─── Calendar drag selection ─── */
+let _calStartCell = null;
+let _calLastCell = null;
+let _calSelecting = false;
+let _calDragged = false;
+
+document.addEventListener('mousedown', (e) => {
+  const cell = e.target.closest('.cal-cell');
+  const modal = document.getElementById('calendar-modal');
+  if (!cell || !modal || modal.classList.contains('hidden')) return;
+  _calStartCell = cell;
+  _calLastCell = cell;
+  _calSelecting = true;
+  _calDragged = false;
+  _clearCalSelection();
+  cell.classList.add('selected');
+  document.getElementById('calendar-selection-total')?.classList.add('hidden');
+  e.preventDefault();
+});
+
+document.addEventListener('mouseover', (e) => {
+  if (!_calSelecting) return;
+  if (!_calDragged && e.target.closest('.cal-cell')) _calDragged = true;
+  const cell = e.target.closest('.cal-cell');
+  const modal = document.getElementById('calendar-modal');
+  if (!cell || !modal || modal.classList.contains('hidden') || cell === _calLastCell) return;
+  _calLastCell = cell;
+  const all = Array.from(document.querySelectorAll('#calendar-modal-content .cal-cell'));
+  const si = all.indexOf(_calStartCell);
+  const ei = all.indexOf(cell);
+  if (si === -1 || ei === -1) return;
+  const lo = Math.min(si, ei), hi = Math.max(si, ei);
+  _clearCalSelection();
+  for (let i = lo; i <= hi; i++) all[i].classList.add('selected');
+  _updateCalTotal();
+});
+
+document.addEventListener('mouseup', () => {
+  _calSelecting = false;
+  if (_calDragged) {
+    const sel = document.querySelectorAll('#calendar-modal-content .cal-cell.selected');
+    if (sel.length >= 2) {
+      const dates = Array.from(sel).map(c => c.dataset.date).sort();
+      htmx.ajax('GET', `/partials/playrange/${dates[0]}/${dates[dates.length-1]}`, '#calendar-day-detail');
+    }
+    _calDragged = false;
+  }
+});
+
+document.addEventListener('click', (e) => {
+  if (_calDragged) {
+    _calDragged = false;
+    if (e.target.closest('.cal-cell')) { e.stopPropagation(); e.preventDefault(); }
+  }
+}, true);
+
+function _clearCalSelection() {
+  document.querySelectorAll('#calendar-modal-content .cal-cell.selected').forEach(el => el.classList.remove('selected'));
+}
+
+function _updateCalTotal() {
+  const sel = document.querySelectorAll('#calendar-modal-content .cal-cell.selected');
+  const el = document.getElementById('calendar-selection-total');
+  if (!el) return;
+  if (sel.length < 2) { el.classList.add('hidden'); return; }
+  let s = 0;
+  sel.forEach(c => { s += parseInt(c.dataset.seconds || '0', 10); });
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  el.textContent = `Selected: ${sel.length} days · ${h}h ${String(m).padStart(2, '0')}m`;
+  el.classList.remove('hidden');
+}
+
+// Clear selection when modal closes
+new MutationObserver(() => {
+  if (document.getElementById('calendar-modal')?.classList.contains('hidden')) {
+    _clearCalSelection();
+    const el = document.getElementById('calendar-selection-total');
+    if (el) el.classList.add('hidden');
+  }
+}).observe(document.getElementById('calendar-modal'), { attributes: true, attributeFilter: ['class'] });
+</script>
+
+{% endblock %}

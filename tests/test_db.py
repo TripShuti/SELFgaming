@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from psnself import db as db_module
-from psnself import db_gamestats
+from selfgaming import db as db_module
+from selfgaming import db_gamestats
 
 
 class TestGameCrud:

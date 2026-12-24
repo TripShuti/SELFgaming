@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import sqlite3
 
-from psnself import db as db_module
-from psnself import db_gamestats
-from psnself.web.services.game_service import GameService
-from psnself.web.services.friend_service import FriendService
-from psnself.web.services.stats_service import StatsService
-from psnself import db_friends
+from selfgaming import db as db_module
+from selfgaming import db_gamestats
+from selfgaming.web.services.game_service import GameService
+from selfgaming.web.services.friend_service import FriendService
+from selfgaming.web.services.stats_service import StatsService
+from selfgaming import db_friends
 
 
 def _seed_game(conn: sqlite3.Connection, np_comm_id: str, title_name: str) -> None:

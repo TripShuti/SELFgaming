@@ -3,8 +3,8 @@ from unittest.mock import Mock
 import pytest
 from psnawp_api.core.psnawp_exceptions import PSNAWPAuthenticationError
 
-from psnself import auth, notifications
-from psnself.sync import trophy_sync
+from selfgaming import auth, notifications
+from selfgaming.sync import trophy_sync
 
 
 @pytest.fixture

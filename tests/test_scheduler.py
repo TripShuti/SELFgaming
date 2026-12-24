@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from psnself.web import scheduler as s
+from selfgaming.web import scheduler as s
 
 
 @pytest.fixture
