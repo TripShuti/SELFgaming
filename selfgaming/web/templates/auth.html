@@ -4,7 +4,7 @@
 
 <div class="max-w-lg mx-auto mt-4 sm:mt-8">
   <div class="term-card p-4 sm:p-6">
-    <span class="term-card__title accent">AUTHENTICATION</span>
+    <span class="term-card__title accent">PlayStation</span>
 
     <div class="mt-4 text-sm space-y-4">
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -48,9 +48,10 @@
       {% if authenticated %}
       <button type="button" class="text-xs px-4 py-1.5 border"
               style="border-color: var(--primary); color: var(--primary);"
-              hx-post="/sync" hx-target="#psn-sync-msg" hx-swap="innerHTML">Sync now</button>
+              hx-post="/sync?target=psn-sync-msg" hx-target="#psn-sync-msg" hx-swap="innerHTML">Sync now</button>
       <span id="psn-sync-msg" class="text-xs"></span>
       {% endif %}
+      {% if authenticated %}<span class="text-xs" style="color: var(--fg-dim);">Connected: {{ online_id }}</span>{% endif %}
     </div>
 
     <div id="auth-status" class="mt-4 text-sm"></div>
@@ -124,15 +125,15 @@
           {% if daily_sync_enabled %}checked{% endif %}
           class="w-4 h-4 accent-color mt-0.5 shrink-0"
           style="accent-color: var(--accent);">
-        <span style="color: var(--fg-dim);">Sync trophies daily between 23:00–00:00 (random minute). Missed runs resume when the server is back online.</span>
+        <span style="color: var(--fg-dim);">Sync PSN daily between 23:00–00:00 (random minute). Missed runs resume when the server is back online.</span>
       </label>
       {% if last_auto_sync_date %}
         <div class="text-xs" style="color: var(--accent);">
-          Last automatic sync attempt: {{ last_auto_sync_date }}
+          Last automatic PSN sync attempt: {{ last_auto_sync_date }}
         </div>
       {% else %}
         <div class="text-xs" style="color: var(--fg-dim);">
-          No automatic sync attempts recorded yet
+          No automatic PSN sync attempts recorded yet
         </div>
       {% endif %}
       <div class="flex gap-3 mt-4">

@@ -28,6 +28,11 @@ class TestSchema:
         assert "friends_cache" in text
         assert "friend_game_cache" in text
 
+    def test_schema_has_steam_profile_table(self) -> None:
+        text = SCHEMA_PATH.read_text()
+        assert "CREATE TABLE IF NOT EXISTS steam_profile" in text
+        assert "badge_count INTEGER" in text
+
     def test_schema_has_foreign_keys(self) -> None:
         text = SCHEMA_PATH.read_text()
         assert text.count("FOREIGN KEY") >= 3

@@ -69,7 +69,7 @@ async def auth_submit(request: Request) -> HTMLResponse:
     threading.Thread(target=_run_both, daemon=True).start()
 
     return HTMLResponse(
-        f'<span style="color: var(--accent);">Authenticated as {online_id}! '
+        f'<span style="color: var(--accent);">✓ Connected as {online_id}! '
         f'Sync started in background — reload in a few minutes.</span>'
     )
 
@@ -81,7 +81,7 @@ async def auth_schedule(request: Request) -> HTMLResponse:
     _save_schedule({"daily_sync_enabled": enabled})
     logger.info("Daily trophy sync %s by user", "enabled" if enabled else "disabled")
     status = "enabled ✓ — runs daily between 23:00 and 00:00; missed runs resume automatically" if enabled else "disabled"
-    return HTMLResponse(f'<span style="color: var(--accent);">✓ Auto sync {status}</span>')
+    return HTMLResponse(f'<span style="color: var(--accent);">✓ PSN auto sync {status}</span>')
 
 
 @router.post("/auth/steam-schedule")

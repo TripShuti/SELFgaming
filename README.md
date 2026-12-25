@@ -10,9 +10,11 @@ with combined play-time statistics per day.
 - **Dashboard** — unified PSN + Steam games table with source filters
   (All / PSN / Steam), search, PSN game icons and sortable columns: name,
   source, platform, progress, play time and last played time
-- **Player & play time** — trophy level and counts, separate total play time
-  for PSN and Steam, today/week/month totals, and a unified PSN + Steam play
-  time calendar with daily and monthly totals, day details and range selection
+- **Player & play time** — PSN trophy level, counts and P9/G93/S284/B1342-style
+  breakdown alongside Steam level, badges and game count, with separate total
+  play time for PSN and Steam, today/week/month totals, and a unified PSN +
+  Steam play time calendar with daily and monthly totals, day details and
+  range selection
 - **Activity** — weekly trophy activity heatmap, recent trophies, recent Steam
   achievements, rarest PSN trophies and rarest Steam achievements
 - **Game detail** — PSN trophy list with friend comparison; separate Steam

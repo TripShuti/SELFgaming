@@ -149,6 +149,14 @@ CREATE TABLE IF NOT EXISTS steam_sync_log (
     achievements_updated INTEGER DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS steam_profile (
+    steam_id TEXT PRIMARY KEY,
+    player_level INTEGER,
+    player_xp INTEGER,
+    badge_count INTEGER,
+    updated_at TEXT DEFAULT (datetime('now'))
+);
+
 CREATE VIEW IF NOT EXISTS play_history AS
     SELECT 'psn' AS source,
            pdh.np_communication_id AS external_id,

@@ -84,6 +84,19 @@ def validate_steam_credentials(api_key: str, steam_id_or_url: str) -> tuple[str,
     return steam_id, str(player.get("personaname") or steam_id)
 
 
+def fetch_player_profile(api_key: str, steam_id: str) -> dict:
+    payload = _api_get("IPlayerService/GetBadges/v1/", {
+        "key": api_key, "steamid": steam_id,
+    })
+    response = payload.get("response") or {}
+    badges = response.get("badges") or []
+    return {
+        "player_level": int(response.get("player_level") or 0),
+        "player_xp": int(response.get("player_xp") or 0),
+        "badge_count": len(badges),
+    }
+
+
 def fetch_owned_games(api_key: str, steam_id: str) -> list[dict]:
     payload = _api_get("IPlayerService/GetOwnedGames/v1/", {
         "key": api_key,
@@ -202,6 +215,12 @@ def sync_steam_playtime(api_key: str, steam_id: str) -> dict:
                     delta = db_steam.update_steam_game(conn, game)
                     games_updated += 1
                     seconds_added += delta
+                try:
+                    profile = fetch_player_profile(api_key, steam_id)
+                except SteamAPIError as exc:
+                    logger.warning("Steam profile sync skipped: %s", safe_error(exc))
+                else:
+                    db_steam.upsert_steam_profile(conn, steam_id, profile)
                 db_steam.finish_steam_sync(
                     conn, sync_id, "success",
                     games_updated=games_updated,

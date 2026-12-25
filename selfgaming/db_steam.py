@@ -172,6 +172,30 @@ def get_recent_steam_achievements(conn: sqlite3.Connection, limit: int = 10) -> 
     """, (limit,)).fetchall()
 
 
+def upsert_steam_profile(conn: sqlite3.Connection, steam_id: str, profile: dict) -> None:
+    conn.execute("""
+        INSERT INTO steam_profile (
+            steam_id, player_level, player_xp, badge_count, updated_at
+        ) VALUES (?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(steam_id) DO UPDATE SET
+            player_level = excluded.player_level,
+            player_xp = excluded.player_xp,
+            badge_count = excluded.badge_count,
+            updated_at = excluded.updated_at
+    """, (
+        steam_id,
+        int(profile.get("player_level") or 0),
+        int(profile.get("player_xp") or 0),
+        int(profile.get("badge_count") or 0),
+    ))
+
+
+def get_steam_profile(conn: sqlite3.Connection) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM steam_profile ORDER BY updated_at DESC LIMIT 1"
+    ).fetchone()
+
+
 def get_steam_counts(conn: sqlite3.Connection) -> dict:
     row = conn.execute("""
         SELECT COUNT(*) AS games,

@@ -98,6 +98,36 @@ class TestSteamAchievements:
         assert result[0]["global_percent"] == 12.5
 
 
+class TestSteamProfile:
+    def test_upsert_and_get_profile(self, conn: sqlite3.Connection) -> None:
+        db_steam.upsert_steam_profile(conn, "76561198000000000", {
+            "player_level": 22, "player_xp": 3670, "badge_count": 13,
+        })
+        conn.commit()
+        profile = db_steam.get_steam_profile(conn)
+        assert profile is not None
+        assert profile["player_level"] == 22
+        assert profile["player_xp"] == 3670
+        assert profile["badge_count"] == 13
+
+    def test_fetch_player_profile_uses_badges_endpoint(self, monkeypatch) -> None:
+        calls = []
+
+        def fake_get(path, params):
+            calls.append((path, params))
+            return {"response": {
+                "player_level": 22, "player_xp": 3670,
+                "badges": [{"badgeid": 1}, {"badgeid": 2}],
+            }}
+
+        monkeypatch.setattr(steam_sync, "_api_get", fake_get)
+        profile = steam_sync.fetch_player_profile("key", "76561198000000000")
+        assert calls[0][0] == "IPlayerService/GetBadges/v1/"
+        assert profile == {
+            "player_level": 22, "player_xp": 3670, "badge_count": 2,
+        }
+
+
 class TestSteamIcons:
     def test_owned_games_uses_community_assets_icon_url(self, monkeypatch) -> None:
         monkeypatch.setattr(steam_sync, "_api_get", lambda path, params: {
@@ -201,6 +231,18 @@ class TestSteamRoutes:
         assert resp.status_code == 200
         assert "Portal 2" in resp.text
         assert "Steam" in resp.text
+
+    def test_dashboard_player_card_shows_steam_profile(self, client) -> None:
+        conn = db.get_conn()
+        db_steam.upsert_steam_profile(conn, "76561198000000000", {
+            "player_level": 22, "player_xp": 3670, "badge_count": 13,
+        })
+        conn.commit()
+        resp = client.get("/")
+        assert resp.status_code == 200
+        assert ">22</span> · <span" in resp.text
+        assert ">13</span> badges" in resp.text
+        assert ">1</span> games" in resp.text
 
     def test_steam_integration_api(self, client, monkeypatch) -> None:
         monkeypatch.setenv("SELFGAMING_API_KEY", "k")

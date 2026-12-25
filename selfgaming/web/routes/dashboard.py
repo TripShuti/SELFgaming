@@ -24,6 +24,19 @@ router = APIRouter()
 
 _sync_status: dict[str, Any] = {}
 _sync_lock = threading.Lock()
+_POLL_TARGET_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def _poll_target(request: Request, default: str = "sync-msg") -> str:
+    target = str(request.query_params.get("target") or "").strip()
+    return target if _POLL_TARGET_RE.fullmatch(target) else default
+
+
+def _poll_span(poll_url: str, target: str) -> str:
+    return (
+        f'<span hx-get="{poll_url}" hx-trigger="every 2s" '
+        f'hx-target="#{target}" hx-swap="innerHTML"></span>'
+    )
 
 
 def _bg_sync(npsso: str, kind: str, request_id: str | None = None) -> None:
@@ -72,6 +85,8 @@ def dashboard(request: Request) -> HTMLResponse:
     steam_rarest = db_steam.get_rarest_steam_achievements(conn, limit=5)
     steam_recent = db_steam.get_recent_steam_achievements(conn, limit=8)
     steam_last_sync = db_steam.get_last_steam_sync(conn, "playtime")
+    steam_profile_row = db_steam.get_steam_profile(conn)
+    steam_profile = dict(steam_profile_row) if steam_profile_row else None
 
     ac = _auth_context()
     self_stats = fs.get_by_account_id(ac.get("account_id", "")) if ac.get("account_id") else None
@@ -85,6 +100,7 @@ def dashboard(request: Request) -> HTMLResponse:
         "psn_total_seconds": psn_total_seconds,
         "rarest": rarest, "self_stats": self_stats,
         "steam_games": steam_games, "steam_counts": steam_counts,
+        "steam_profile": steam_profile,
         "steam_rarest": steam_rarest, "steam_recent": steam_recent,
         "steam_last_sync": dict(steam_last_sync) if steam_last_sync else None,
         "today_year": today.year, "today_month": today.month,
@@ -160,20 +176,24 @@ def trigger_sync(request: Request) -> HTMLResponse:
         logger.info("Manual trophy sync requested but already running")
         return HTMLResponse('<span style="color: var(--fg-dim);">⏳ Sync already in progress</span>')
     logger.info("Manual trophy sync requested")
+    target = _poll_target(request)
+    poll_url = "/sync-poll" if target == "sync-msg" else f"/sync-poll?target={target}"
     return HTMLResponse(
-        '<span style="color: var(--accent);">Sync started…</span>'
-        '<span hx-get="/sync-poll" hx-trigger="every 2s" hx-target="#sync-msg" hx-swap="innerHTML"></span>'
+        '<span style="color: var(--accent);">PSN sync started…</span>'
+        + _poll_span(poll_url, target)
     )
 
 
 @router.get("/sync-poll")
 def sync_poll(request: Request) -> HTMLResponse:
+    target = _poll_target(request)
+    poll_url = "/sync-poll" if target == "sync-msg" else f"/sync-poll?target={target}"
     with _sync_lock:
         st = _sync_status.get("trophy", {})
         if st.get("running"):
             return HTMLResponse(
-                '<span style="color: var(--fg-dim);">⏳ Syncing…</span>'
-                '<span hx-get="/sync-poll" hx-trigger="every 2s" hx-target="#sync-msg" hx-swap="innerHTML"></span>'
+                '<span style="color: var(--fg-dim);">⏳ Syncing PSN…</span>'
+                + _poll_span(poll_url, target)
             )
         result = st.get("result")
         error = st.get("error")
@@ -183,7 +203,7 @@ def sync_poll(request: Request) -> HTMLResponse:
     if result:
         if result.get("status") == "error":
             return HTMLResponse(f'<span style="color: var(--err);">Failed: {result["error"]}</span>')
-        msg = f'✓ Completed: +{result["trophies_added"]} trophies, {result["games_updated"]} games'
+        msg = f'✓ PSN: {result["games_updated"]} games, {result["trophies_added"]} trophies'
         if result.get("warnings"):
             msg += f'<br><span style="color: var(--fg-dim);">⚠ {len(result["warnings"])} warnings (no play time data)</span>'
         return HTMLResponse(f'<span style="color: var(--accent);">{msg}</span>')

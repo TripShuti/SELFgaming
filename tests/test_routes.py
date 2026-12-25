@@ -47,6 +47,14 @@ class TestAuth:
         resp = client.get("/auth")
         assert resp.status_code == 200
 
+    def test_auth_page_shows_connected_playstation(self, client: TestClient) -> None:
+        auth.save_config({"npsso": "cookie", "online_id": "Tester"})
+        resp = client.get("/auth")
+        assert resp.status_code == 200
+        assert "PlayStation" in resp.text
+        assert "AUTHENTICATION" not in resp.text
+        assert "Connected: Tester" in resp.text
+
     def test_auth_submit_rejects_short_npsso(self, client: TestClient) -> None:
         resp = client.post("/auth", data={"npsso": "short"})
         assert resp.status_code == 200
@@ -88,3 +96,33 @@ class TestSync:
     def test_sync_friends_without_auth_returns_400(self, client: TestClient) -> None:
         resp = client.post("/sync-friends")
         assert resp.status_code == 400
+
+    def test_sync_uses_requested_poll_target(self, client: TestClient, monkeypatch) -> None:
+        from selfgaming.web.routes import dashboard
+        auth.save_config({"npsso": "cookie"})
+        monkeypatch.setattr(dashboard, "_start_sync", lambda kind, npsso: None)
+        resp = client.post("/sync?target=psn-sync-msg")
+        assert resp.status_code == 200
+        assert 'hx-target="#psn-sync-msg"' in resp.text
+        assert '/sync-poll?target=psn-sync-msg' in resp.text
+
+    def test_sync_poll_formats_psn_summary(self, client: TestClient) -> None:
+        from selfgaming.web.routes import dashboard
+        with dashboard._sync_lock:
+            dashboard._sync_status["trophy"] = {
+                "running": False,
+                "result": {
+                    "status": "success",
+                    "games_updated": 75,
+                    "trophies_added": 971,
+                },
+                "error": None,
+                "time": 0,
+            }
+        try:
+            resp = client.get("/sync-poll?target=psn-sync-msg")
+            assert resp.status_code == 200
+            assert "✓ PSN: 75 games, 971 trophies" in resp.text
+        finally:
+            with dashboard._sync_lock:
+                dashboard._sync_status.pop("trophy", None)
